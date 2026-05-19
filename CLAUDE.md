@@ -2,17 +2,18 @@
 
 本文档是 Claude Code 在本仓库工作时**必须遵守**的强约束。读完再动手。
 
-## 1. 设计稿优先（最高优先级）
+## 1. 视觉一致 + 组件优先（最高优先级）
 
-**所有页面必须严格按 Sketch 原型图像素级复刻，不允许凭文档/经验/组件默认样式自行发挥。**
+**所有页面以 Element Plus 通用组件 + `src/components/common/` 为骨架；Sketch 原型作为视觉参考，提供配色、字号、间距、语义、关键分区结构。禁止为了 100% 像素还原而绕开通用组件自己手写表格、筛选、弹窗。**
 
 ### 1.1 工作流程（每个页面/组件落地前的必经步骤）
 
-1. **取截图**：调用 `mcp__sketch__run_code` 选中目标画板，再调用 `mcp__sketch__get_selection_as_image` 拿到画板视觉截图。**未取得截图前不得编写该页代码**。
-2. **逐区拆解**：把截图划分为顶部/筛选区/统计区/表格区/弹窗等区块，逐区列出宽高、间距、颜色、字号、按钮位置。
-3. **结构对齐**：用 `mcp__sketch__run_code` 进一步读取关键 group 的 `frame` 和 `style`，确认像素级数值与命名（如"任务类型备份 3"通常是筛选 chip，不是表格列）。
-4. **实现并比对**：写完后用 `mcp__chrome-devtools__navigate_page` + `take_screenshot` 把页面截图，与 Sketch 截图**并排比对**；Sketch 截图是唯一视觉验收基准，仅允许浏览器字体渲染、抗锯齿等不可控细微差异，布局、尺寸、颜色、间距、层级、文本位置明显不一致即视为不达标，必须重做。
-5. **冲突时**：Sketch 与文档 (`docs/FRONTEND_LAYOUT_PROTOTYPE_REDESIGN_BRIEF.md`) 不一致时，**以 Sketch 为准**；文档仅作为字段/字段含义的补充。
+1. **取截图**：调用 `mcp__sketch__run_code` 选中目标画板，再调用 `mcp__sketch__get_selection_as_image` 拿到画板视觉截图。**未取得截图前不得编写该页代码**。截图作为视觉参考（配色、分区、关键锚点），不再作为像素级验收基准。
+2. **盘点组件**：先确认 `src/components/common/` 已有哪些可复用（FilterBar / DataTable / StatsCards / FormDialog / TrendDialog / TrackDialog），并列出本页要用的 Element Plus 组件清单。**禁止自己手写已有通用组件的等效轮子**。
+3. **逐区拆解**：把截图划分为顶部 / 筛选区 / 统计区 / 表格区 / 弹窗等区块，**为每个区块指定使用的通用组件或 EP 组件**；保留 Sketch 的语义色、字号、间距 token 取值，但布局尺寸交给 EP 默认形态 + token。
+4. **Context7 查阅**：遇到 EP / Pinia / echarts 等用法疑问，按 §5 走 Context7 MCP；新引入的 EP 组件（如 `el-segmented`、`el-statistic` 等较新组件）必须先查官方用法再用。
+5. **实现并比对**：写完后用 `mcp__chrome-devtools__navigate_page` + `take_screenshot` 把页面截图，与 Sketch 截图比对。验收基准为**语义、分区、配色、关键交互一致**；EP 默认控件形态、栅格行高、抗锯齿等差异允许保留。
+6. **冲突时**：Sketch 与 EP 默认形态冲突时，**优先保留 EP 组件默认行为**，仅在 token 层（CSS 变量、`variables.scss`）做必要覆盖；Sketch 与文档 (`docs/FRONTEND_LAYOUT_PROTOTYPE_REDESIGN_BRIEF.md`) 不一致时，以 Sketch 为准提供视觉参考，文档作为字段补充。
 
 ### 1.2 Sketch 画板 ID 速查
 
@@ -40,9 +41,11 @@
 - ❌ 仅凭 `FRONTEND_LAYOUT_PROTOTYPE_REDESIGN_BRIEF.md` 文字描述写页面（文档不带视觉细节）
 - ❌ 把 Sketch 画板里的"任务类型备份"理解为表格列（它通常是筛选/Tag chip）
 - ❌ 把工作台的"老人实时告警"做成左右分栏的卡片网格（Sketch 里它是横向滚动条带状区域）
-- ❌ 自行发明配色、卡片圆角、按钮位置；色值与圆角必须取自 Sketch
-- ❌ Subagent 启动后不读 Sketch 就开始写代码
-- ❌ 为了迁就 Element Plus 默认样式而放弃 Sketch 尺寸、间距、颜色、状态或交互布局
+- ❌ 自行发明配色、卡片圆角、按钮位置；色值与圆角必须取 `src/styles/variables.scss` 里的 CSS 变量
+- ❌ 业务页自己手写 `<el-table>` + 分页 + 筛选 DOM，而不复用 `common/DataTable.vue` 与 `common/FilterBar.vue`
+- ❌ 在业务页内硬编码色值、间距、圆角；必须取 `src/styles/variables.scss` 的 CSS 变量
+- ❌ Subagent 启动后不读 Sketch（取视觉参考）或不盘点已有 `common/` 组件就开始写代码
+- ❌ 为了 100% 像素还原 Sketch 而拒绝使用 Element Plus 通用组件、自己造轮子
 
 ## 2. 技术栈与目录约定
 
@@ -87,6 +90,15 @@
 
 1. `npm run build` 通过，控制台无报错
 2. 用 `mcp__chrome-devtools__navigate_page` 遍历所有新增/修改路由
-3. 与对应 Sketch 截图并排比对，视觉不一致需修改到一致
+3. 与对应 Sketch 截图比对：**语义、分区、配色、关键交互一致即可**；EP 默认控件形态、栅格行高、字体抗锯齿等差异允许保留；视觉差异超过 token 能力时在 commit / PR 描述里记录原因
 4. `mcp__chrome-devtools__list_console_messages` 返回 0 个 error
 5. 关键交互（搜索/分页/新增/编辑/删除/弹窗）至少手测一次
+6. **复用率自检**：本页若包含筛选区 / 表格 / 弹窗 / 统计卡片，必须确认已使用 `common/` 对应组件，无未授权的轮子
+
+## 7. 阶段化交付与 Git 提交节奏
+
+- 每完成一个**可独立验收的阶段**（一个页面重构完成、一组规则修改完成、一次 bug 修复完成），必须 `git commit` 提交保存，不允许长时间堆积工作目录改动
+- 提交信息遵循 Conventional Commits：`feat(<scope>):` / `fix(<scope>):` / `refactor(<scope>):` / `chore:` / `docs:`；scope 用模块或页面名（如 `feat(device-wearables):`、`refactor(query-vitals):`）
+- 不允许把多个不相关页面的改动堆在同一次 commit；多页面重构按页面分次提交；同一模块的强相关多文件改动（如 view + 对应 mock）可合并
+- 每次 commit 前必须保证 §6 全部满足；commit 时不跳过 hooks、不绕过 GPG 签名
+- 提交允许使用中文 commit 消息；保持简短、聚焦"为什么"
