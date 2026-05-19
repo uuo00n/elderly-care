@@ -38,6 +38,7 @@ function gotoMore() {
   display: flex;
   flex-direction: column;
   flex-shrink: 0;
+  box-shadow: var(--shadow-card);
 }
 .head {
   height: 56px;
@@ -54,7 +55,7 @@ function gotoMore() {
   }
 }
 .list {
-  list-style: none; margin: 0; padding: 12px 20px;
+  list-style: none; margin: 0; padding: 10px 20px 12px;
   flex: 1; overflow-y: auto;
   li {
     display: flex;

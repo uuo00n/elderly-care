@@ -2,7 +2,16 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Close } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { fetchDict } from '@/api/dict'
 import { wearableApi } from '@/api/device'
+
+const loading = ref(false)
+const saving = ref(false)
+const rows = ref([])
+const users = ref([])
+const onlineOptions = ref([])
+const bindStatusOptions = ref([])
+const total = ref(0)
 
 const filters = reactive({
   userName: '',
@@ -10,23 +19,17 @@ const filters = reactive({
   deviceNo: '',
   sn: '',
 })
-const pagination = reactive({ page: 1, size: 15, total: 0 })
-const loading = ref(false)
-const rows = ref([])
-const users = ref([])
+
+const pagination = reactive({
+  page: 1,
+  size: 15,
+  total: 0,
+})
 
 const editDialog = reactive({
   visible: false,
   mode: 'create',
-  data: {
-    id: '',
-    deviceNo: '',
-    sn: '',
-    model: 'HW - 102',
-    purchaseDate: '2025-10-02',
-    onlineStatus: 'online',
-    power: 86,
-  },
+  data: createDefaultForm(),
 })
 
 const bindDialog = reactive({
@@ -39,17 +42,18 @@ const bindDialog = reactive({
 
 const bindTree = computed(() => {
   const keyword = bindDialog.keyword.trim()
-  if (!keyword) return users.value
-  return users.value
+  const source = users.value || []
+  if (!keyword) return source
+  return source
     .map((group) => ({
       ...group,
-      children: group.children.filter((child) => child.name.includes(keyword)),
+      children: (group.children || []).filter((child) => child.name.includes(keyword)),
     }))
     .filter((group) => group.children.length)
 })
 
-function resetEditData() {
-  editDialog.data = {
+function createDefaultForm() {
+  return {
     id: '',
     deviceNo: '',
     sn: '',
@@ -58,6 +62,28 @@ function resetEditData() {
     onlineStatus: 'online',
     power: 86,
   }
+}
+
+function resetEditData(data = {}) {
+  editDialog.data = {
+    ...createDefaultForm(),
+    ...data,
+  }
+}
+
+function labelOf(list, value, fallback = '') {
+  return list.find((item) => item.value === value)?.label || fallback
+}
+
+function statusText(value) {
+  return labelOf(onlineOptions.value, value, value === 'online' ? '在线' : '离线')
+}
+
+function powerClass(power) {
+  if (power == null) return 'none'
+  if (power <= 10) return 'low'
+  if (power <= 50) return 'middle'
+  return 'high'
 }
 
 async function load() {
@@ -69,7 +95,8 @@ async function load() {
       size: pagination.size,
     })
     rows.value = res.items || []
-    pagination.total = res.total || 0
+    total.value = res.total || 0
+    pagination.total = total.value
     users.value = res.users || users.value
   } finally {
     loading.value = false
@@ -81,15 +108,24 @@ function search() {
   load()
 }
 
+function reset() {
+  filters.userName = ''
+  filters.bindingStatus = ''
+  filters.deviceNo = ''
+  filters.sn = ''
+  pagination.page = 1
+  load()
+}
+
 function openCreate() {
-  resetEditData()
   editDialog.mode = 'create'
+  resetEditData()
   editDialog.visible = true
 }
 
 function openEdit(row) {
   editDialog.mode = 'edit'
-  editDialog.data = { ...row }
+  resetEditData(row)
   editDialog.visible = true
 }
 
@@ -98,15 +134,20 @@ async function saveDevice() {
     ElMessage.warning('请填写手环编号和手环SN')
     return
   }
-  if (editDialog.mode === 'create') {
-    await wearableApi.create(editDialog.data)
-    ElMessage.success('添加成功')
-  } else {
-    await wearableApi.update(editDialog.data)
-    ElMessage.success('保存成功')
+  saving.value = true
+  try {
+    if (editDialog.mode === 'create') {
+      await wearableApi.create(editDialog.data)
+      ElMessage.success('添加成功')
+    } else {
+      await wearableApi.update(editDialog.data)
+      ElMessage.success('保存成功')
+    }
+    editDialog.visible = false
+    await load()
+  } finally {
+    saving.value = false
   }
-  editDialog.visible = false
-  load()
 }
 
 function openBind(row) {
@@ -128,13 +169,18 @@ async function saveBind() {
     ElMessage.warning('请选择绑定使用人')
     return
   }
-  await wearableApi.bindUser(bindDialog.row.id, {
-    userId: bindDialog.selectedUserId,
-    userName: bindDialog.selectedUserName,
-  })
-  bindDialog.visible = false
-  ElMessage.success('绑定成功')
-  load()
+  saving.value = true
+  try {
+    await wearableApi.bindUser(bindDialog.row.id, {
+      userId: bindDialog.selectedUserId,
+      userName: bindDialog.selectedUserName,
+    })
+    bindDialog.visible = false
+    ElMessage.success('绑定成功')
+    await load()
+  } finally {
+    saving.value = false
+  }
 }
 
 async function unbind(row) {
@@ -145,7 +191,7 @@ async function unbind(row) {
   })
   await wearableApi.unbindUser(row.id)
   ElMessage.success('解绑成功')
-  load()
+  await load()
 }
 
 function onSizeChange(size) {
@@ -159,95 +205,103 @@ function onPageChange(page) {
   load()
 }
 
-function statusText(value) {
-  return value === 'online' ? '在线' : '离线'
+function formatRoom(group) {
+  const room = group.room || ''
+  const parts = room.split(' / ')
+  return {
+    building: parts.length > 2 ? parts[1] : parts[0] || 'A 座',
+    floor: parts.length > 2 ? parts[2] : parts[1] || '',
+  }
 }
 
-function powerClass(power) {
-  if (power == null) return 'none'
-  if (power <= 10) return 'low'
-  if (power <= 50) return 'middle'
-  return 'high'
-}
-
-onMounted(load)
+onMounted(async () => {
+  const [online, bindStatus] = await Promise.all([fetchDict('onlineStatus'), fetchDict('bindStatus')])
+  onlineOptions.value = online || []
+  bindStatusOptions.value = bindStatus || []
+  await load()
+})
 </script>
 
 <template>
   <div class="wearables-page">
-    <section class="wearables-card">
-      <div class="toolbar">
-        <label class="filter-item user-filter">
-          <span>使用人</span>
-          <el-input v-model="filters.userName" placeholder="请输入" clearable @keyup.enter="search" />
-        </label>
-        <label class="filter-item status-filter">
-          <span>绑定状态</span>
-          <el-select v-model="filters.bindingStatus" placeholder="全部" clearable>
-            <el-option label="全部" value="" />
-            <el-option label="已绑定" value="bound" />
-            <el-option label="未绑定" value="unbound" />
-          </el-select>
-        </label>
-        <label class="filter-item device-filter">
-          <span>设备编号</span>
-          <el-input v-model="filters.deviceNo" placeholder="请输入" clearable @keyup.enter="search" />
-        </label>
-        <label class="filter-item sn-filter">
-          <span>设备SN</span>
-          <el-input v-model="filters.sn" placeholder="请输入" clearable @keyup.enter="search" />
-        </label>
-        <el-button type="primary" class="query-btn" @click="search">查询</el-button>
-        <el-button type="primary" class="add-btn" @click="openCreate">添加</el-button>
-      </div>
+    <section class="panel">
+          <div class="filters">
+            <label class="filter filter-user">
+              <span>使用人</span>
+              <el-input v-model="filters.userName" placeholder="请输入" clearable @keyup.enter="search" />
+            </label>
+            <label class="filter filter-status">
+              <span>绑定状态</span>
+              <el-select v-model="filters.bindingStatus" placeholder="全部" clearable>
+                <el-option v-for="item in bindStatusOptions" :key="item.value" :label="item.label" :value="item.value" />
+              </el-select>
+            </label>
+            <label class="filter filter-device">
+              <span>设备编号</span>
+              <el-input v-model="filters.deviceNo" placeholder="请输入" clearable @keyup.enter="search" />
+            </label>
+            <label class="filter filter-sn">
+              <span>设备SN</span>
+              <el-input v-model="filters.sn" placeholder="请输入" clearable @keyup.enter="search" />
+            </label>
+            <el-button class="query-btn" type="primary" :loading="loading" @click="search">查询</el-button>
+            <el-button class="add-btn" type="primary" :loading="saving" @click="openCreate">添加</el-button>
+          </div>
 
-      <el-table
-        v-loading="loading"
-        :data="rows"
-        class="wearables-table"
-        :row-class-name="({ rowIndex }) => (rowIndex % 2 === 0 ? 'stripe-row' : '')"
-      >
-        <el-table-column type="index" label="序号" width="70" />
-        <el-table-column prop="deviceNo" label="手环编号" min-width="160" />
-        <el-table-column prop="sn" label="手环SN" min-width="180" />
-        <el-table-column prop="model" label="手环型号" min-width="150" />
-        <el-table-column prop="purchaseDate" label="购置日期" min-width="150" />
-        <el-table-column prop="userName" label="使用人" min-width="110" />
-        <el-table-column prop="bindTime" label="绑定时间" min-width="170" />
-        <el-table-column label="在线状态" width="120">
-          <template #default="{ row }">
-            <span class="status-tag" :class="row.onlineStatus">{{ statusText(row.onlineStatus) }}</span>
-          </template>
-        </el-table-column>
-        <el-table-column label="当前电量" width="140">
-          <template #default="{ row }">
-            <span v-if="row.power == null">未获取</span>
-            <span v-else class="power-cell">
-              <i class="battery" :class="powerClass(row.power)" />
-              {{ row.power }}%
-            </span>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="190" fixed="right">
-          <template #default="{ row }">
-            <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-            <el-button link type="primary" @click="openBind(row)">绑定使用人</el-button>
-            <el-button link type="danger" @click="unbind(row)">解绑</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+          <el-table
+            v-loading="loading"
+            :data="rows"
+            class="wearables-table"
+            :row-class-name="({ rowIndex }) => (rowIndex % 2 === 0 ? 'stripe-row' : '')"
+          >
+            <el-table-column type="index" label="序号" width="70" />
+            <el-table-column prop="deviceNo" label="手环编号" min-width="160" />
+            <el-table-column prop="sn" label="手环SN" min-width="180" />
+            <el-table-column prop="model" label="手环型号" min-width="150" />
+            <el-table-column prop="purchaseDate" label="购置日期" min-width="150" />
+            <el-table-column prop="userName" label="使用人" min-width="110" />
+            <el-table-column prop="bindTime" label="绑定时间" min-width="170" />
+            <el-table-column label="在线状态" width="120">
+              <template #default="{ row }">
+                <span class="status-tag" :class="row.onlineStatus">{{ statusText(row.onlineStatus) }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column label="当前电量" width="140">
+              <template #default="{ row }">
+                <span v-if="row.power == null">未获取</span>
+                <span v-else class="power-cell">
+                  <i class="battery" :class="powerClass(row.power)" />
+                  {{ row.power }}%
+                </span>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="190" fixed="right">
+              <template #default="{ row }">
+                <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
+                <el-button link type="primary" @click="openBind(row)">绑定使用人</el-button>
+                <el-button link type="danger" @click="unbind(row)">解绑</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
 
-      <div class="pager">
-        <el-pagination
-          v-model:current-page="pagination.page"
-          v-model:page-size="pagination.size"
-          layout="sizes, total, prev, pager, next, jumper"
-          :page-sizes="[15, 30, 50, 100]"
-          :total="pagination.total"
-          @size-change="onSizeChange"
-          @current-change="onPageChange"
-        />
-      </div>
+          <div class="pager">
+            <div class="pager-left">
+              每页
+              <el-select v-model="pagination.size" class="pager-size" @change="onSizeChange">
+                <el-option v-for="item in [15, 30, 50, 100]" :key="item" :label="item" :value="item" />
+              </el-select>
+              条
+              <span class="pager-total">共 {{ total }} 条</span>
+            </div>
+            <el-pagination
+              v-model:current-page="pagination.page"
+              :page-size="pagination.size"
+              :total="pagination.total"
+              layout="prev, pager, next, jumper"
+              :pager-count="7"
+              @current-change="onPageChange"
+            />
+          </div>
     </section>
 
     <el-dialog
@@ -273,7 +327,7 @@ onMounted(load)
       </el-form>
       <template #footer>
         <el-button @click="editDialog.visible = false">取消</el-button>
-        <el-button type="primary" @click="saveDevice">保存</el-button>
+        <el-button type="primary" :loading="saving" @click="saveDevice">保存</el-button>
       </template>
     </el-dialog>
 
@@ -287,7 +341,7 @@ onMounted(load)
       <template #header>
         <div class="bind-header">
           <span>绑定使用人</span>
-          <el-icon @click="bindDialog.visible = false"><Close /></el-icon>
+          <el-icon class="bind-close" @click="bindDialog.visible = false"><Close /></el-icon>
         </div>
       </template>
       <div class="bind-body">
@@ -296,8 +350,8 @@ onMounted(load)
         <div class="user-tree">
           <div v-for="group in bindTree" :key="group.room" class="tree-group">
             <div class="tree-line level-1"><span class="caret">⌄</span>老人</div>
-            <div class="tree-line level-2"><span class="caret">⌄</span>{{ group.room.split(' / ')[0] }}</div>
-            <div class="tree-line level-3"><span class="caret">⌄</span>{{ group.room.split(' / ')[1] }}</div>
+            <div class="tree-line level-2"><span class="caret">⌄</span>{{ formatRoom(group).building }}</div>
+            <div class="tree-line level-3"><span class="caret">⌄</span>{{ formatRoom(group).floor }}</div>
             <button
               v-for="user in group.children"
               :key="user.id"
@@ -313,7 +367,7 @@ onMounted(load)
       </div>
       <template #footer>
         <el-button @click="bindDialog.visible = false">取消</el-button>
-        <el-button type="primary" @click="saveBind">保存</el-button>
+        <el-button type="primary" :loading="saving" @click="saveBind">保存</el-button>
       </template>
     </el-dialog>
   </div>
@@ -322,28 +376,27 @@ onMounted(load)
 <style lang="scss" scoped>
 .wearables-page {
   min-height: 100%;
-  padding: 20px;
   background: var(--c-bg);
 }
 
-.wearables-card {
+.panel {
+  padding: 20px 20px 0;
   min-height: calc(100vh - var(--h-header) - var(--h-tabs) - 40px);
-  padding: 20px;
   background: #fff;
   border-radius: 10px;
   box-shadow: 0 4px 10px rgba(229, 230, 235, 0.7);
 }
 
-.toolbar {
+.filters {
   display: grid;
-  grid-template-columns: 252px 266px 266px 257px 60px 1fr 70px;
+  grid-template-columns: 252px 266px 266px 257px 60px 70px;
   column-gap: 70px;
   align-items: center;
   height: 32px;
   margin-bottom: 20px;
 }
 
-.filter-item {
+.filter {
   display: grid;
   align-items: center;
   color: #364560;
@@ -363,18 +416,22 @@ onMounted(load)
   }
 }
 
-.user-filter {
+.filter-user {
   grid-template-columns: 42px 200px;
   gap: 10px;
 }
 
-.status-filter,
-.device-filter {
+.filter-status {
   grid-template-columns: 56px 200px;
   gap: 10px;
 }
 
-.sn-filter {
+.filter-device {
+  grid-template-columns: 56px 200px;
+  gap: 10px;
+}
+
+.filter-sn {
   grid-template-columns: 47px 200px;
   gap: 10px;
 }
@@ -386,16 +443,10 @@ onMounted(load)
   border-radius: 2px;
 }
 
-.add-btn {
-  width: 70px;
-  justify-self: end;
-}
-
 .wearables-table {
   --el-table-header-bg-color: #fff;
   --el-table-header-text-color: #1e273a;
   --el-table-row-hover-bg-color: #f7f8fa;
-  height: calc(100vh - var(--h-header) - var(--h-tabs) - 168px);
   color: #364560;
   font-size: 14px;
 
@@ -485,20 +536,34 @@ onMounted(load)
 
 .pager {
   display: flex;
-  justify-content: flex-end;
-  padding-top: 20px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 0 20px;
+}
 
-  :deep(.el-pagination) {
-    width: 100%;
-  }
+.pager-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #364560;
+  font-size: 14px;
+}
 
-  :deep(.el-pagination__sizes) {
-    margin-right: 16px;
-  }
+.pager-size {
+  width: 64px;
 
-  :deep(.el-pagination__total) {
-    margin-right: auto;
+  :deep(.el-select__wrapper) {
+    min-height: 32px;
+    border-radius: 2px;
   }
+}
+
+.pager-total {
+  margin-left: 8px;
+}
+
+:deep(.el-pagination) {
+  color: #364560;
 }
 
 :deep(.device-dialog),
@@ -555,11 +620,11 @@ onMounted(load)
   color: #1e273a;
   font-size: 16px;
   font-weight: 600;
+}
 
-  .el-icon {
-    color: #1e273a;
-    cursor: pointer;
-  }
+.bind-close {
+  color: #1e273a;
+  cursor: pointer;
 }
 
 .bind-body {

@@ -63,10 +63,10 @@ onMounted(loadAll)
 </script>
 
 <template>
-  <div class="workbench">
+  <div class="workbench-page">
     <WelcomeCard :stats="stats" />
-    <div class="rows">
-      <div v-for="sec in SECTIONS" :key="sec.key" class="row">
+    <div class="sections">
+      <section v-for="sec in SECTIONS" :key="sec.key" class="section-row">
         <div class="alarms">
           <AlarmCategory
             :title="sec.title"
@@ -80,32 +80,33 @@ onMounted(loadAll)
         <div class="history">
           <HistoryPanel :title="sec.historyTitle" :category="sec.key" :history="history[sec.key]" />
         </div>
-      </div>
+      </section>
     </div>
     <HandleAlarmDialog v-model="dialog.visible" :alarm="dialog.alarm" @handled="onHandled" />
   </div>
 </template>
 
 <style lang="scss" scoped>
-.workbench {
+.workbench-page {
   background: #f2f4f8;
   min-height: 100%;
   padding: 0;
 }
-.rows {
+.sections {
   display: flex;
   flex-direction: column;
   gap: 20px;
   padding: 20px;
 }
-.row {
+.section-row {
   display: flex;
   gap: 20px;
+  align-items: stretch;
 }
 .alarms { flex: 1; min-width: 0; }
 .history { flex-shrink: 0; }
 @media (max-width: 1500px) {
-  .row { flex-wrap: wrap; }
+  .section-row { flex-wrap: wrap; }
   .history { width: 100%; }
 }
 </style>

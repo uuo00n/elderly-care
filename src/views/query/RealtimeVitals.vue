@@ -1,12 +1,27 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { fetchDicts } from '@/api/dict'
 import { queryApi } from '@/api/query'
 
 const loading = ref(false)
 const data = ref({ buildings: [], floors: [], sources: [], current: {} })
+const dicts = ref({ building: [], floor: [], source: [] })
 const filters = reactive({ building: 'A', floor: 1, source: 'bluetooth-aoa' })
 
 const title = computed(() => `${filters.building}1栋 - ${filters.floor} 楼  全景视图`)
+
+async function loadDicts() {
+  const res = await fetchDicts(['building', 'floor'])
+  dicts.value = {
+    building: res.building || [],
+    floor: res.floor || [],
+    source: [
+      { value: 'bluetooth-aoa', label: '蓝牙AOA' },
+      { value: 'uwb', label: 'UWB' },
+      { value: 'radar', label: '毫米波雷达' },
+    ],
+  }
+}
 
 async function load() {
   loading.value = true
@@ -24,7 +39,10 @@ function setDefault() {
   load()
 }
 
-onMounted(load)
+onMounted(async () => {
+  await loadDicts()
+  await load()
+})
 </script>
 
 <template>
@@ -34,19 +52,19 @@ onMounted(load)
         <label>
           <span>楼栋</span>
           <select v-model="filters.building">
-            <option v-for="item in data.buildings" :key="item.value" :value="item.value">{{ item.label }}</option>
+            <option v-for="item in dicts.building" :key="item.value" :value="item.value">{{ item.label }}</option>
           </select>
         </label>
         <label>
           <span>楼层</span>
           <select v-model="filters.floor">
-            <option v-for="item in data.floors" :key="item.value" :value="item.value">{{ item.label }}</option>
+            <option v-for="item in dicts.floor" :key="item.value" :value="item.value">{{ item.label }}</option>
           </select>
         </label>
         <label>
           <span>轨迹来源</span>
           <select v-model="filters.source">
-            <option v-for="item in data.sources" :key="item.value" :value="item.value">{{ item.label }}</option>
+            <option v-for="item in dicts.source" :key="item.value" :value="item.value">{{ item.label }}</option>
           </select>
         </label>
         <button class="primary-btn" @click="load">查询</button>

@@ -87,6 +87,7 @@ export function register(registerMocks) {
     '/api/query/realtime-environment/trend': async ({ params }) => ({
       ...trendData,
       personName: params.name || '张三',
+      grain: params.grain || '小时',
       range: params.range || ['2026-02-03 00:00:00', '2026-02-03 00:00:00'],
     }),
   })

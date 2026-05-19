@@ -15,7 +15,6 @@ const userName = computed(() => auth.user?.name || auth.user?.username || '超�
 const role = computed(() => auth.role || '超级管理员')
 const lastLogin = computed(() => formatDateTime(auth.user?.lastLoginAt, 'YYYY-MM-DD  HH:mm:ss'))
 const lastIp = computed(() => auth.user?.lastLoginIp || '192.168.1.1')
-const initials = computed(() => userName.value.slice(0, 1))
 
 const cards = computed(() => [
   { key: 'beds', label: '床位数', value: props.stats?.beds ?? 0, valueColor: '#2f54eb', cardBg: '#f0f5ff', iconBg: '#2f54eb' },
@@ -27,7 +26,17 @@ const cards = computed(() => [
 <template>
   <section class="welcome-bar">
     <div class="left">
-      <div class="avatar">{{ initials }}</div>
+      <div class="avatar" aria-hidden="true">
+        <div class="face">
+          <span class="hair left" />
+          <span class="hair right" />
+          <span class="brow left" />
+          <span class="brow right" />
+          <span class="eye left" />
+          <span class="eye right" />
+          <span class="mouth" />
+        </div>
+      </div>
       <div class="info">
         <div class="hello">您好，<strong>{{ userName }}</strong>，欢迎回来！！</div>
         <div class="role">{{ role }}</div>
@@ -62,22 +71,72 @@ const cards = computed(() => [
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 20px;
+  padding: 0 20px 0 18px;
 }
-.left { display: flex; align-items: center; gap: 20px; }
+.left { display: flex; align-items: center; gap: 14px; }
 .avatar {
   width: 84px; height: 84px; border-radius: 50%;
-  background: linear-gradient(135deg, #2f54eb, #5b7cf7);
-  color: #fff; font-size: 36px; font-weight: 600;
+  border: 2px solid #2f54eb;
+  background: #fff;
   display: flex; align-items: center; justify-content: center;
   flex-shrink: 0;
+  overflow: hidden;
 }
-.info { display: flex; flex-direction: column; gap: 4px; }
-.hello { font-size: 20px; color: #1e273a; line-height: 28px; strong { color: #2f54eb; margin: 0 2px; } }
+.face {
+  position: relative;
+  width: 70px;
+  height: 70px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #f7c4a5 0%, #f4b18f 100%);
+}
+.hair {
+  position: absolute;
+  top: 9px;
+  width: 24px;
+  height: 26px;
+  border-radius: 50% 50% 48% 52%;
+  background: #7a402a;
+}
+.hair.left { left: 10px; transform: rotate(-12deg); }
+.hair.right { right: 10px; transform: rotate(12deg); }
+.brow,
+.eye,
+.mouth {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.brow {
+  top: 28px;
+  width: 24px;
+  height: 4px;
+  border-radius: 999px;
+  background: #5c2f20;
+}
+.brow.left { margin-left: -13px; }
+.brow.right { margin-left: 13px; }
+.eye {
+  top: 34px;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #5c2f20;
+}
+.eye.left { margin-left: -12px; }
+.eye.right { margin-left: 12px; }
+.mouth {
+  top: 48px;
+  width: 12px;
+  height: 7px;
+  border-bottom: 2px solid #d16d5a;
+  border-radius: 0 0 12px 12px;
+}
+.info { display: flex; flex-direction: column; gap: 2px; margin-top: -1px; }
+.hello { font-size: 20px; color: #1e273a; line-height: 28px; letter-spacing: 0; strong { color: #1e273a; margin: 0 2px; } }
 .role { font-size: 14px; color: #677280; line-height: 20px; }
 .meta { font-size: 14px; color: #677280; line-height: 20px; }
 
-.cards { display: flex; gap: 40px; }
+.cards { display: flex; gap: 40px; padding-right: 2px; }
 .stat {
   width: 180px; height: 100px; border-radius: 4px;
   display: flex; align-items: center; gap: 10px;

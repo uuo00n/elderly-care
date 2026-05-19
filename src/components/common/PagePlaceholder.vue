@@ -24,7 +24,7 @@ defineProps({
   display: flex;
   justify-content: center;
   align-items: center;
-  min-height: calc(100vh - var(--h-topnav) - var(--h-tabs) - 48px);
+  min-height: calc(100vh - var(--h-header) - var(--h-tabs) - 48px);
   h2 {
     color: var(--c-text);
     margin: 12px 0 4px;

@@ -67,7 +67,7 @@ const slots = computed(() => {
   .title { font-size: 16px; color: #1e273a; font-weight: 500; }
   .badge {
     min-width: 25px; height: 25px; padding: 0 6px;
-    border-radius: 50%; background: #ff3b4a;
+    border-radius: 999px; background: #ff3b4a;
     color: #fff; font-size: 14px; font-weight: 500;
     display: inline-flex; align-items: center; justify-content: center;
   }
@@ -93,5 +93,7 @@ const slots = computed(() => {
   gap: 20px;
   padding: 21px 20px 24px;
   overflow-x: auto;
+  scrollbar-width: none;
+  &::-webkit-scrollbar { display: none; }
 }
 </style>

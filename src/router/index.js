@@ -2,8 +2,6 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { storage } from '@/utils/storage'
 
 const MainLayout = () => import('@/layouts/MainLayout.vue')
-const Placeholder = () => import('@/views/placeholder/Index.vue')
-
 // 业务路由 meta:
 // title  标签栏 / 浏览器标题
 // parent 一级菜单 key (workbench/query/analysis/warning/basic/device/settings)
@@ -29,12 +27,14 @@ const businessRoutes = [
   },
   {
     path: '/analysis/realtime-dashboard',
-    component: Placeholder,
+    component: () => import('@/views/analysis/AnalysisDashboard.vue'),
+    props: { type: 'realtime' },
     meta: { title: '实时 Dashboard', parent: 'analysis', icon: 'DataLine', menu: true },
   },
   {
     path: '/analysis/offline-dashboard',
-    component: Placeholder,
+    component: () => import('@/views/analysis/AnalysisDashboard.vue'),
+    props: { type: 'offline' },
     meta: { title: '离线分析 Dashboard', parent: 'analysis', icon: 'DataAnalysis', menu: true },
   },
   {
@@ -74,47 +74,47 @@ const businessRoutes = [
   },
   {
     path: '/device/environment-sensors',
-    component: Placeholder,
+    component: () => import('@/views/device/EnvironmentSensors.vue'),
     meta: { title: '环境检测管理', parent: 'device', icon: 'Sunny', menu: true },
   },
   {
     path: '/device/fall-detection',
-    component: Placeholder,
+    component: () => import('@/views/device/FallDetection.vue'),
     meta: { title: '跌倒雷达管理', parent: 'device', icon: 'WarnTriangleFilled', menu: true },
   },
   {
     path: '/device/location-sensors',
-    component: Placeholder,
+    component: () => import('@/views/device/LocationSensors.vue'),
     meta: { title: '定位基站管理', parent: 'device', icon: 'Location', menu: true },
   },
   {
     path: '/device/bindings',
-    component: Placeholder,
+    component: () => import('@/views/device/BluetoothGateways.vue'),
     meta: { title: '蓝牙网关管理', parent: 'device', icon: 'Connection', menu: true },
   },
   {
     path: '/settings/users',
-    component: Placeholder,
+    component: () => import('@/views/settings/Users.vue'),
     meta: { title: '用户管理', parent: 'settings', icon: 'Avatar', menu: true },
   },
   {
     path: '/settings/roles',
-    component: Placeholder,
+    component: () => import('@/views/settings/Roles.vue'),
     meta: { title: '角色分配', parent: 'settings', icon: 'UserFilled', menu: true },
   },
   {
     path: '/settings/permissions',
-    component: Placeholder,
+    component: () => import('@/views/settings/Permissions.vue'),
     meta: { title: '权限管理', parent: 'settings', icon: 'Lock', menu: true },
   },
   {
     path: '/settings/audit-login',
-    component: Placeholder,
+    component: () => import('@/views/settings/AuditLogin.vue'),
     meta: { title: '用户登录审计', parent: 'settings', icon: 'Key', menu: true },
   },
   {
     path: '/settings/audit-operations',
-    component: Placeholder,
+    component: () => import('@/views/settings/AuditOperations.vue'),
     meta: { title: '系统操作审计', parent: 'settings', icon: 'EditPen', menu: true },
   },
 ]

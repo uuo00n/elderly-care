@@ -4,16 +4,27 @@ const defaultRules = [
     title: '体征指标告警设置',
     layout: 'three',
     rules: [
-      { id: 'bp', title: '血压规则', enabled: true, fields: [
-        { label: '舒张压', min: 80, max: 140, unit: 'mmHg' },
-        { label: '收缩压', min: 60, max: 100, unit: 'mmHg' },
-      ] },
-      { id: 'oxygen', title: '血氧规则', enabled: true, fields: [
-        { label: '血氧', min: 90, max: 100, unit: '%' },
-      ] },
-      { id: 'heart', title: '心率规则', enabled: true, fields: [
-        { label: '心率', min: 50, max: 100, unit: '次 / 分' },
-      ] },
+      {
+        id: 'bp',
+        title: '血压规则',
+        enabled: true,
+        fields: [
+          { label: '舒张压', min: 80, max: 140, unit: 'mmHg' },
+          { label: '收缩压', min: 60, max: 100, unit: 'mmHg' },
+        ],
+      },
+      {
+        id: 'oxygen',
+        title: '血氧规则',
+        enabled: true,
+        fields: [{ label: '血氧', min: 90, max: 100, unit: '%' }],
+      },
+      {
+        id: 'heart',
+        title: '心率规则',
+        enabled: true,
+        fields: [{ label: '心率', min: 50, max: 100, unit: '次 / 分' }],
+      },
     ],
   },
   {
@@ -72,7 +83,7 @@ let history = Array.from({ length: 800 }, (_, i) => {
     person: names[idx],
     room: rooms[idx],
     deviceType: devices[idx],
-    message: type === '设备' ? `${subtype}，请及时处理` : `${subtype.includes('过') ? subtype : subtype + '超过阈值'}，请及时处理`,
+    message: type === '设备' ? `${subtype}，请及时处理` : `${subtype.includes('过') ? subtype : `${subtype}超过阈值`}，请及时处理`,
     alarmTime: `2025-10-${String((i % 27) + 1).padStart(2, '0')}  13:02`,
     handler: processed ? names[idx] : '',
     remark: processed ? '已处理已服用降压药...' : '',

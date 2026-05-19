@@ -1,15 +1,35 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
+import { fetchDicts } from '@/api/dict'
 import { queryApi } from '@/api/query'
 
 const loading = ref(false)
+const dicts = ref({ building: [], floor: [] })
 const rows = ref([])
 const total = ref(0)
 const filters = reactive({ building: 'A', floor: 1, room: 102, name: '张三' })
 const pagination = reactive({ page: 1, size: 15 })
-const trend = reactive({ visible: false, loading: false, data: null, row: null })
+const trend = reactive({ visible: false, loading: false, data: null, row: null, grain: '小时', range: ['2026-02-03 00:00:00', '2026-02-03 00:00:00'] })
 
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pagination.size)))
+const pageItems = computed(() => {
+  const pages = totalPages.value
+  const current = pagination.page
+  if (pages <= 7) return Array.from({ length: pages }, (_, i) => i + 1)
+  const items = [1]
+  if (current > 3) items.push('...')
+  const start = Math.max(2, current - 1)
+  const end = Math.min(pages - 1, current + 1)
+  for (let p = start; p <= end; p += 1) items.push(p)
+  if (current < pages - 2) items.push('...')
+  items.push(pages)
+  return items
+})
+
+async function loadDicts() {
+  const res = await fetchDicts(['building', 'floor'])
+  dicts.value = { building: res.building || [], floor: res.floor || [] }
+}
 
 async function load() {
   loading.value = true
@@ -43,6 +63,7 @@ function changePage(page) {
 
 async function removeRow(row) {
   await queryApi.removeRealtime(row.id)
+  if (rows.value.length === 1 && pagination.page > 1) pagination.page -= 1
   load()
 }
 
@@ -51,7 +72,7 @@ async function openTrend(row) {
   trend.loading = true
   trend.row = row
   try {
-    trend.data = await queryApi.trend({ id: row.id, name: row.name })
+    trend.data = await queryApi.trend({ id: row.id, name: row.name, grain: trend.grain, range: trend.range })
   } finally {
     trend.loading = false
   }
@@ -75,7 +96,12 @@ function makePoints(values) {
   }).join(' ')
 }
 
-onMounted(load)
+watch(() => pagination.size, search)
+
+onMounted(async () => {
+  await loadDicts()
+  await load()
+})
 </script>
 
 <template>
@@ -85,16 +111,13 @@ onMounted(load)
         <label>
           <span>楼栋</span>
           <select v-model="filters.building">
-            <option value="A">A栋</option>
-            <option value="B">B栋</option>
-            <option value="C">C栋</option>
-            <option value="D">D栋</option>
+            <option v-for="item in dicts.building" :key="item.value" :value="item.value">{{ item.label }}</option>
           </select>
         </label>
         <label>
           <span>楼层</span>
           <select v-model="filters.floor">
-            <option v-for="n in 5" :key="n" :value="n">{{ n }}层</option>
+            <option v-for="item in dicts.floor" :key="item.value" :value="item.value">{{ item.label }}</option>
           </select>
         </label>
         <label>
@@ -163,18 +186,18 @@ onMounted(load)
       </div>
 
       <div class="pager">
-        <div class="page-size">每页 <select v-model="pagination.size" @change="search"><option :value="15">15</option><option :value="20">20</option></select> 条</div>
+        <div class="page-size">每页 <select v-model="pagination.size"><option :value="15">15</option><option :value="20">20</option></select> 条</div>
         <span class="total">共 {{ total }} 条</span>
         <div class="page-list">
           <button :disabled="pagination.page === 1" @click="changePage(pagination.page - 1)">‹</button>
-          <button class="active">1</button>
-          <button>2</button>
-          <button>3</button>
-          <button>4</button>
-          <button>5</button>
-          <span>…</span>
-          <button>23</button>
-          <button @click="changePage(pagination.page + 1)">›</button>
+          <button
+            v-for="item in pageItems"
+            :key="item"
+            :class="{ active: item === pagination.page }"
+            :disabled="item === '...'"
+            @click="typeof item === 'number' && changePage(item)"
+          >{{ item }}</button>
+          <button :disabled="pagination.page === totalPages" @click="changePage(pagination.page + 1)">›</button>
           <span>前往</span>
           <input :value="pagination.page" @change="changePage(Number($event.target.value) || 1)">
           <span>页</span>
@@ -182,16 +205,16 @@ onMounted(load)
       </div>
     </section>
 
-    <div v-if="trend.visible" class="modal-mask">
+    <div v-if="trend.visible" class="modal-mask" @click.self="trend.visible = false">
       <div class="trend-modal" v-loading="trend.loading">
         <header>
           <h3>血压趋势分析</h3>
           <button @click="trend.visible = false">×</button>
         </header>
         <div class="trend-filter">
-          <label><span>时间粒度</span><select><option>小时</option></select></label>
-          <label class="time"><span>时间</span><input value="2026-02-03  00:00:00  →  2026-02-03  00:00:00" readonly></label>
-          <button class="primary-btn">查询</button>
+          <label><span>时间粒度</span><select v-model="trend.grain"><option value="小时">小时</option></select></label>
+          <label class="time"><span>时间</span><input :value="`${trend.range[0]}  →  ${trend.range[1]}`" readonly></label>
+          <button class="primary-btn" @click="openTrend(trend.row)">查询</button>
         </div>
         <div class="chart-legend">
           <i class="blue"></i>舒张压 <i class="green"></i>收缩压
@@ -262,193 +285,92 @@ input {
   height: 32px;
   border: 1px solid #d9dee8;
   border-radius: 2px;
-  padding: 0 10px;
   color: #364560;
   background: #fff;
   outline: none;
 }
-.primary-btn,
-.plain-btn {
-  width: 60px;
+button {
   height: 32px;
   border-radius: 2px;
-  font-size: 14px;
+  border: 0;
   cursor: pointer;
 }
 .primary-btn {
-  border: 0;
+  width: 60px;
   color: #fff;
   background: #2f54eb;
 }
 .plain-btn {
+  width: 60px;
   color: #364560;
   background: #fff;
   border: 1px solid #b9c2cb;
 }
 .table-wrap {
-  margin-top: 20px;
-  height: calc(49px * 16);
-  overflow: hidden;
+  margin-top: 16px;
+  overflow: auto;
 }
 table {
   width: 100%;
   border-collapse: collapse;
-  table-layout: fixed;
   color: #364560;
   font-size: 14px;
 }
-th {
-  height: 49px;
-  color: #1e273a;
-  font-weight: 600;
-  text-align: left;
-}
+th,
 td {
   height: 49px;
+  border-bottom: 1px solid #e5e6eb;
+  text-align: center;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-tbody tr:nth-child(odd) { background: #f7f8fa; }
-tbody tr:nth-child(even) { background: #fff; }
-.seq { width: 70px; padding-left: 20px; }
-.operate { width: 86px; text-align: left; }
-.metric,
-.link {
-  color: #2f54eb;
+th {
+  color: #1e273a;
+  font-weight: 600;
+  background: #fff;
+}
+.seq,
+.operate {
+  width: 50px;
+}
+.metric {
+  color: #364560;
 }
 .link,
 .danger-link {
+  background: transparent;
   border: 0;
   padding: 0;
-  background: transparent;
-  font-size: 14px;
-  cursor: pointer;
+  color: #2f54eb;
 }
-.danger-link { color: #ff3b4a; }
+.danger-link {
+  color: #ff3b4a;
+}
 .pager {
   display: flex;
   align-items: center;
-  height: 28px;
-  margin-top: 27px;
+  justify-content: space-between;
+  height: 54px;
+  margin-top: 10px;
   color: #364560;
 }
-.page-size {
+.page-list {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.page-size select {
-  width: 60px;
-  height: 28px;
-}
-.total { margin-left: 26px; }
-.page-list {
-  display: flex;
-  align-items: center;
-  gap: 22px;
-  margin-left: auto;
-}
 .page-list button {
-  min-width: 16px;
-  border: 0;
-  color: #364560;
-  background: transparent;
-  font-size: 14px;
+  width: 32px;
+  background: #fff;
+  border: 1px solid #d9dee8;
 }
-.page-list button.active { color: #2f54eb; }
-.page-list input {
-  width: 60px;
-  height: 28px;
-  text-align: center;
-}
-.modal-mask {
-  position: fixed;
-  inset: 0;
-  z-index: 2000;
-  background: rgba(38, 43, 51, 0.6);
+.page-list .active {
+  background: #2f54eb;
+  color: #fff;
+  border-color: #2f54eb;
 }
 .trend-modal {
-  position: fixed;
-  left: 50%;
-  top: 190px;
-  width: 764px;
-  height: 540px;
-  transform: translateX(-50%);
+  width: 760px;
+  padding: 20px;
   background: #fff;
-  border-radius: 10px;
-  box-shadow: 0 4px 8px rgba(38, 43, 51, 0.14);
-  overflow: hidden;
 }
-.trend-modal header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  height: 48px;
-  padding: 0 20px;
-  border-bottom: 1px solid #e5e6eb;
-}
-.trend-modal h3 {
-  margin: 0;
-  color: #1e273a;
-  font-size: 16px;
-  font-weight: 600;
-}
-.trend-modal header button {
-  border: 0;
-  background: transparent;
-  color: #1e273a;
-  font-size: 24px;
-  cursor: pointer;
-}
-.trend-filter {
-  display: flex;
-  align-items: center;
-  gap: 40px;
-  height: 53px;
-  padding: 10px 20px 11px;
-}
-.trend-filter select { width: 100px; }
-.trend-filter .time input { width: 380px; }
-.trend-filter .time span { width: 28px; }
-.chart-legend {
-  display: flex;
-  justify-content: center;
-  gap: 14px;
-  height: 24px;
-  color: #364560;
-  font-size: 12px;
-}
-.chart-legend i {
-  width: 14px;
-  height: 8px;
-  margin-top: 4px;
-  border-top: 2px solid currentColor;
-}
-.chart-legend .blue { color: #1f78ff; }
-.chart-legend .green { color: #00bc8b; margin-left: 24px; }
-.trend-chart {
-  display: block;
-  width: 699px;
-  height: 225px;
-  margin: 0 32px;
-}
-.grid line { stroke: #ececec; stroke-width: 1; }
-.axis-text text {
-  fill: #364560;
-  font-size: 12px;
-}
-.trend-table {
-  width: 724px;
-  margin: 26px 20px 0;
-  font-size: 12px;
-  table-layout: fixed;
-}
-.trend-table th,
-.trend-table td {
-  height: 39px;
-  text-align: center;
-  font-weight: 400;
-}
-.trend-table tbody tr:first-child { background: #f7f8fa; }
 </style>

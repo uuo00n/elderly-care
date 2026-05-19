@@ -77,7 +77,7 @@ async function onSubmit() {
 <style lang="scss" scoped>
 .info {
   background: var(--c-bg);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   padding: 12px 16px;
   margin-bottom: 16px;
   .row {

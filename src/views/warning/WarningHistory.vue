@@ -1,41 +1,57 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Download } from '@element-plus/icons-vue'
 import { warningApi } from '@/api/warning'
+
+const loading = ref(false)
+const list = ref([])
+const pagination = reactive({ page: 1, size: 14, total: 0 })
 
 const filters = reactive({
   timeRange: [],
-  type: '血压',
-  level: '紧急',
+  type: '',
+  level: '',
   status: '',
   person: '',
-  room: 'A1-101',
-  deviceType: '手环',
+  room: '',
+  deviceType: '',
 })
-const list = ref([])
-const loading = ref(false)
-const pagination = reactive({ page: 1, size: 14, total: 0 })
 
 const typeOptions = ['血压', '心率', '血氧', '环境', '设备']
 const levelOptions = ['紧急', '重要', '一般']
 const statusOptions = [
-  { value: '', label: '全部' },
-  { value: 'pending', label: '待处理' },
-  { value: 'processed', label: '已处理' },
+  { label: '全部', value: '' },
+  { label: '待处理', value: 'pending' },
+  { label: '已处理', value: 'processed' },
 ]
 const personOptions = ['许江', '许万江', '孙发', '吴德顺']
 const roomOptions = ['A1-101', 'A1-102', 'B1-101', 'C2-207']
 const deviceOptions = ['手环', '环境监测', '蓝牙网关']
 
+const displayRows = computed(() => list.value)
+
+function buildParams() {
+  const params = {
+    page: pagination.page,
+    size: pagination.size,
+    type: filters.type,
+    level: filters.level,
+    status: filters.status,
+    person: filters.person,
+    room: filters.room,
+    deviceType: filters.deviceType,
+  }
+  if (Array.isArray(filters.timeRange) && filters.timeRange.length === 2) {
+    params.startTime = filters.timeRange[0]
+    params.endTime = filters.timeRange[1]
+  }
+  return params
+}
+
 async function loadHistory() {
   loading.value = true
   try {
-    const res = await warningApi.listHistory({
-      ...filters,
-      page: pagination.page,
-      size: pagination.size,
-    })
+    const res = await warningApi.listHistory(buildParams())
     list.value = res?.items || []
     pagination.total = res?.total || 0
   } finally {
@@ -73,7 +89,10 @@ function onPageChange(page) {
 }
 
 async function resolve(row) {
-  await warningApi.resolveHistory(row.id, { handler: row.person, remark: '已处理已服用降压药...' })
+  await warningApi.resolveHistory(row.id, {
+    handler: row.person,
+    remark: '已处理已服用降压药...',
+  })
   ElMessage.success('处理成功')
   loadHistory()
 }
@@ -98,16 +117,16 @@ onMounted(loadHistory)
 
 <template>
   <div class="warning-history-page">
-    <section class="history-panel" v-loading="loading">
-      <div class="filter-area">
-        <div class="filter-row">
-          <label class="field wide">
+    <section class="history-shell" v-loading="loading">
+      <header class="filter-panel">
+        <div class="filters-line first">
+          <label class="field time">
             <span>时间</span>
             <el-date-picker
               v-model="filters.timeRange"
               type="daterange"
-              start-placeholder="2026-02-030"
-              end-placeholder="2026-02-03"
+              start-placeholder="请输入"
+              end-placeholder="请输入"
               range-separator="→"
               value-format="YYYY-MM-DD"
             />
@@ -115,26 +134,26 @@ onMounted(loadHistory)
 
           <label class="field">
             <span>告警类型</span>
-            <el-select v-model="filters.type">
+            <el-select v-model="filters.type" placeholder="请选择" clearable>
               <el-option v-for="item in typeOptions" :key="item" :label="item" :value="item" />
             </el-select>
           </label>
 
           <label class="field">
             <span>告警级别</span>
-            <el-select v-model="filters.level">
+            <el-select v-model="filters.level" placeholder="请选择" clearable>
               <el-option v-for="item in levelOptions" :key="item" :label="item" :value="item" />
             </el-select>
           </label>
 
           <label class="field">
             <span>处理状态</span>
-            <el-select v-model="filters.status">
+            <el-select v-model="filters.status" placeholder="请选择" clearable>
               <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
             </el-select>
           </label>
 
-          <label class="field">
+          <label class="field person">
             <span>涉事人员</span>
             <el-select v-model="filters.person" placeholder="请选择" clearable>
               <el-option v-for="item in personOptions" :key="item" :label="item" :value="item" />
@@ -142,36 +161,34 @@ onMounted(loadHistory)
           </label>
         </div>
 
-        <div class="filter-row second">
-          <label class="field">
+        <div class="filters-line second">
+          <label class="field room">
             <span>涉事房间</span>
-            <el-select v-model="filters.room" clearable>
+            <el-select v-model="filters.room" placeholder="请选择" clearable>
               <el-option v-for="item in roomOptions" :key="item" :label="item" :value="item" />
             </el-select>
           </label>
 
           <label class="field device">
             <span>涉事设备类型</span>
-            <el-select v-model="filters.deviceType" clearable>
+            <el-select v-model="filters.deviceType" placeholder="请选择" clearable>
               <el-option v-for="item in deviceOptions" :key="item" :label="item" :value="item" />
             </el-select>
           </label>
 
-          <div class="filter-buttons">
+          <div class="filter-actions">
             <el-button type="primary" @click="search">查询</el-button>
             <el-button @click="reset">重置</el-button>
           </div>
 
-          <el-button type="primary" class="export-button" :icon="Download" @click="exportRows">导出</el-button>
+          <el-button type="primary" class="export-btn" @click="exportRows">导出</el-button>
         </div>
-      </div>
+      </header>
 
       <el-table
-        :data="list"
-        stripe
+        :data="displayRows"
         class="history-table"
-        :row-style="{ height: '49px' }"
-        :header-row-style="{ height: '52px' }"
+        :row-class-name="({ rowIndex }) => (rowIndex % 2 === 0 ? 'stripe-row' : '')"
       >
         <el-table-column type="index" label="序号" width="50" />
         <el-table-column prop="type" label="告警类型" width="100" />
@@ -186,20 +203,13 @@ onMounted(loadHistory)
         <el-table-column prop="source" label="消息来源" width="140" />
         <el-table-column label="操作" width="72" fixed="right">
           <template #default="{ row }">
-            <el-button
-              v-if="row.status === 'pending'"
-              link
-              type="primary"
-              @click="resolve(row)"
-            >
-              处理
-            </el-button>
+            <el-button v-if="row.status === 'pending'" link type="primary" @click="resolve(row)">处理</el-button>
             <el-button v-else link class="processed-action" @click="remove(row)">已处理</el-button>
           </template>
         </el-table-column>
       </el-table>
 
-      <div class="pagination-row">
+      <footer class="pager-row">
         <el-pagination
           v-model:current-page="pagination.page"
           v-model:page-size="pagination.size"
@@ -209,35 +219,38 @@ onMounted(loadHistory)
           @size-change="onSizeChange"
           @current-change="onPageChange"
         />
-      </div>
+      </footer>
     </section>
   </div>
 </template>
 
 <style lang="scss" scoped>
 .warning-history-page {
-  padding: 4px;
-  background: var(--c-bg);
   min-height: 100%;
+  padding: 0 4px 4px;
+  background: var(--c-bg);
 }
 
-.history-panel {
+.history-shell {
   min-height: 944px;
   padding: 20px 20px 18px;
-  background: #fff;
+  background: var(--c-bg-elevated);
   border-radius: 10px;
   box-shadow: 0 4px 10px rgba(229, 230, 235, 0.7);
 }
 
-.filter-area {
+.filter-panel {
   min-height: 109px;
 }
 
-.filter-row {
+.filters-line {
   display: grid;
-  grid-template-columns: 348px 226px 225px 225px 225px;
-  column-gap: 72px;
   align-items: center;
+  column-gap: 72px;
+
+  &.first {
+    grid-template-columns: 348px 226px 225px 225px 225px;
+  }
 
   &.second {
     margin-top: 18px;
@@ -254,45 +267,50 @@ onMounted(loadHistory)
 
   > span {
     width: 56px;
+    flex: 0 0 auto;
     text-align: right;
     font-size: 14px;
     color: #364560;
-    flex: 0 0 auto;
   }
 
-  &.wide > span {
+  &.time > span {
     width: 28px;
+  }
+
+  &.room > span {
+    width: 56px;
   }
 
   &.device > span {
     width: 84px;
   }
 
-  :deep(.el-select) {
+  :deep(.el-select),
+  :deep(.el-date-editor) {
     width: 160px;
   }
 
-  :deep(.el-date-editor) {
+  &.time :deep(.el-date-editor) {
     width: 310px;
   }
 }
 
-.filter-buttons {
+.filter-actions {
   display: flex;
   gap: 10px;
 
   :deep(.el-button) {
     width: 60px;
     height: 32px;
-    border-radius: 2px;
     margin: 0;
+    border-radius: 2px;
   }
 }
 
-.export-button {
-  justify-self: end;
+.export-btn {
   width: 70px;
   height: 32px;
+  justify-self: end;
   border-radius: 2px;
 }
 
@@ -300,21 +318,21 @@ onMounted(loadHistory)
 :deep(.el-select__wrapper) {
   height: 32px;
   border-radius: 2px;
-  box-shadow: 0 0 0 1px #d8dee8 inset;
+  box-shadow: 0 0 0 1px #dcdfe6 inset;
 }
 
 .history-table {
   margin-top: 24px;
-  font-size: 14px;
   color: #364560;
+  font-size: 14px;
 
-  :deep(th.el-table__cell) {
+  :deep(.el-table__header-wrapper th.el-table__cell) {
     background: #fff;
     color: #1e273a;
     font-weight: 600;
   }
 
-  :deep(.el-table__row:nth-child(2n + 1)) {
+  :deep(.el-table__row:nth-child(odd)) {
     background: #f7f8fa;
   }
 
@@ -327,11 +345,11 @@ onMounted(loadHistory)
   color: #364560;
 }
 
-.pagination-row {
-  height: 54px;
+.pager-row {
   display: flex;
   align-items: flex-end;
   justify-content: space-between;
+  height: 54px;
 
   :deep(.el-pagination) {
     width: 100%;

@@ -10,7 +10,7 @@ import { useResourcePage } from '@/composables/useResourcePage'
 import { fetchDicts } from '@/api/dict'
 import staffApi, { fetchStaffStats } from '@/api/staff'
 
-const dicts = reactive({ gender: [], department: [], position: [] })
+const dicts = reactive({ gender: [], department: [], position: [], careLevel: [] })
 const statusOptions = [
   { value: 'active', label: '在职' },
   { value: 'resigned', label: '离职' },
@@ -21,6 +21,7 @@ const defaultFilters = {
   name: '',
   department: null,
   position: null,
+  careLevel: null,
   gender: null,
   status: null,
   hireDateRange: [],
@@ -54,6 +55,7 @@ const filterFields = computed(() => [
   { prop: 'name', label: '姓名', placeholder: '请输入姓名' },
   { prop: 'department', label: '部门', type: 'select', options: dicts.department },
   { prop: 'position', label: '职位', type: 'select', options: dicts.position },
+  { prop: 'careLevel', label: '护理等级', type: 'select', options: dicts.careLevel },
   { prop: 'gender', label: '性别', type: 'select', options: dicts.gender },
   { prop: 'status', label: '状态', type: 'select', options: statusOptions },
   { prop: 'hireDateRange', label: '入职日期', type: 'daterange' },
@@ -69,6 +71,7 @@ const formFields = computed(() => [
   { prop: 'hireDate', label: '入职日期', type: 'date' },
   { prop: 'department', label: '部门', type: 'select', options: dicts.department },
   { prop: 'position', label: '职位', type: 'select', options: dicts.position },
+  { prop: 'careLevel', label: '护理等级', type: 'select', options: dicts.careLevel },
   { prop: 'status', label: '状态', type: 'select', options: statusOptions },
   { prop: 'remark', label: '备注', type: 'textarea' },
 ])
@@ -90,6 +93,7 @@ const columns = computed(() => [
   { prop: 'gender', label: '性别', width: 80, formatter: (v) => labelOf(dicts.gender, v) },
   { prop: 'department', label: '部门', minWidth: 110, formatter: (v) => labelOf(dicts.department, v) },
   { prop: 'position', label: '职位', minWidth: 110, formatter: (v) => labelOf(dicts.position, v) },
+  { prop: 'careLevel', label: '护理等级', minWidth: 120, formatter: (v) => labelOf(dicts.careLevel, v) },
   { prop: 'hireDate', label: '入职日期', minWidth: 120 },
   { prop: 'phone', label: '联系电话', minWidth: 130 },
   { prop: 'status', label: '状态', minWidth: 100, slot: 'status' },
@@ -141,7 +145,7 @@ function onExport() {
 }
 
 onMounted(async () => {
-  const d = await fetchDicts(['gender', 'department', 'position'])
+  const d = await fetchDicts(['gender', 'department', 'position', 'careLevel'])
   Object.assign(dicts, d)
   await Promise.all([page.load(), loadStats()])
 })

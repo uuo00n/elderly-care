@@ -1,16 +1,38 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { warningApi } from '@/api/warning'
 
-const groups = ref([])
 const loading = ref(false)
 const saving = ref(false)
+const groups = ref([])
+const collapsed = reactive({})
+
+const cardClassMap = {
+  three: 'three-col',
+  two: 'two-col',
+}
+
+function cloneRules(list) {
+  return JSON.parse(JSON.stringify(list))
+}
+
+function ensureCollapseState(list) {
+  list.forEach((group) => {
+    if (typeof collapsed[group.key] !== 'boolean') collapsed[group.key] = false
+  })
+}
+
+function normalizeGroups(list) {
+  const next = cloneRules(list || [])
+  ensureCollapseState(next)
+  return next
+}
 
 async function loadRules() {
   loading.value = true
   try {
-    groups.value = await warningApi.listRules()
+    groups.value = normalizeGroups(await warningApi.listRules())
   } finally {
     loading.value = false
   }
@@ -20,10 +42,29 @@ async function onToggle(rule) {
   await warningApi.toggleRule(rule.id, rule.enabled)
 }
 
+function validateGroups(list) {
+  for (const group of list) {
+    for (const rule of group.rules || []) {
+      for (const field of rule.fields || []) {
+        const min = Number(field.min)
+        const max = Number(field.max)
+        if (Number.isNaN(min) || Number.isNaN(max)) return `请补全 ${rule.title} 的数值`
+        if (min > max) return `${rule.title} 的最小值不能大于最大值`
+      }
+    }
+  }
+  return ''
+}
+
 async function saveRules() {
+  const message = validateGroups(groups.value)
+  if (message) {
+    ElMessage.warning(message)
+    return
+  }
   saving.value = true
   try {
-    groups.value = await warningApi.saveRules({ groups: groups.value })
+    groups.value = normalizeGroups(await warningApi.saveRules({ groups: groups.value }))
     ElMessage.success('保存成功')
   } finally {
     saving.value = false
@@ -31,84 +72,88 @@ async function saveRules() {
 }
 
 async function resetRules() {
-  groups.value = await warningApi.resetRules()
+  groups.value = normalizeGroups(await warningApi.resetRules())
   ElMessage.success('已恢复默认')
 }
+
+function toggleGroup(key) {
+  collapsed[key] = !collapsed[key]
+}
+
+const visibleGroups = computed(() => groups.value)
 
 onMounted(loadRules)
 </script>
 
 <template>
-  <div class="warning-rules-page" v-loading="loading">
-    <section class="rules-panel">
-      <header class="panel-head">
+  <div class="warning-rules-page">
+    <section class="warning-rules-shell" v-loading="loading">
+      <header class="page-head">
         <h1>预警规则设置</h1>
-        <div class="panel-actions">
+        <div class="page-actions">
           <el-button type="primary" :loading="saving" @click="saveRules">保存</el-button>
           <el-button @click="resetRules">恢复默认</el-button>
         </div>
       </header>
 
-      <div class="rule-groups">
-        <section
-          v-for="group in groups"
-          :key="group.key"
-          class="rule-group"
-          :class="`layout-${group.layout}`"
-        >
-          <div class="group-title">
-            <span>{{ group.title }}</span>
-            <span class="collapse-caret"></span>
-          </div>
+      <section
+        v-for="group in visibleGroups"
+        :key="group.key"
+        class="group-band"
+        :class="cardClassMap[group.layout]"
+      >
+        <div class="group-head">
+          <h2>{{ group.title }}</h2>
+          <button class="collapse-btn" type="button" @click="toggleGroup(group.key)">
+            <span class="caret" :class="{ collapsed: collapsed[group.key] }" />
+          </button>
+        </div>
 
-          <div class="rule-grid">
-            <article v-for="rule in group.rules" :key="rule.id" class="rule-card">
-              <div class="rule-card-head">
-                <strong>{{ rule.title }}</strong>
-                <el-switch
-                  v-model="rule.enabled"
-                  size="small"
-                  active-color="#2f54eb"
-                  @change="onToggle(rule)"
-                />
-              </div>
-
-              <div v-if="rule.fields.length" class="rule-fields" :class="{ double: rule.fields.length > 1 }">
-                <div v-for="field in rule.fields" :key="field.label" class="rule-field">
-                  <label>{{ field.label }}</label>
-                  <div class="range-editor">
-                    <el-input v-model="field.min" />
-                    <span>-</span>
-                    <el-input v-model="field.max" />
-                    <em>{{ field.unit }}</em>
-                  </div>
+        <div v-show="!collapsed[group.key]" class="group-grid">
+          <article v-for="rule in group.rules" :key="rule.id" class="rule-card">
+            <div class="rule-card-head">
+              <strong>{{ rule.title }}</strong>
+              <el-switch
+                v-model="rule.enabled"
+                size="small"
+                :active-color="'#2f54eb'"
+                @change="onToggle(rule)"
+              />
+            </div>
+            <div class="rule-card-body" :class="{ 'is-single': rule.fields.length === 1 }">
+              <div v-for="field in rule.fields" :key="field.label" class="rule-field">
+                <span class="field-label">{{ field.label }}</span>
+                <div class="range-editor">
+                  <el-input v-model="field.min" />
+                  <span class="dash">-</span>
+                  <el-input v-model="field.max" />
+                  <em>{{ field.unit }}</em>
                 </div>
               </div>
-              <div v-else class="empty-rule"></div>
-            </article>
-          </div>
-        </section>
-      </div>
+            </div>
+          </article>
+        </div>
+      </section>
     </section>
   </div>
 </template>
 
 <style lang="scss" scoped>
 .warning-rules-page {
-  padding: 4px;
-  background: var(--c-bg);
   min-height: 100%;
+  padding: 0 4px 4px;
+  background: var(--c-bg);
 }
 
-.rules-panel {
+.warning-rules-shell {
   min-height: 1216px;
-  padding: 0 20px 28px;
-  background: #fff;
+  padding: 0 20px 24px;
+  background: var(--c-bg-elevated);
   border-radius: 10px;
   box-shadow: 0 4px 10px rgba(229, 230, 235, 0.7);
 }
 
-.panel-head {
+.page-head {
   height: 64px;
   display: flex;
   align-items: center;
@@ -117,125 +162,130 @@ onMounted(loadRules)
   h1 {
     margin: 0;
     font-size: 20px;
+    line-height: 1;
+    color: var(--c-text);
     font-weight: 600;
-    color: #1e273a;
-    line-height: 64px;
   }
 }
 
-.panel-actions {
+.page-actions {
   display: flex;
   gap: 20px;
 
   :deep(.el-button) {
     width: 90px;
     height: 32px;
-    border-radius: 2px;
     margin: 0;
+    border-radius: 2px;
   }
 }
 
-.rule-groups {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.rule-group {
+.group-band {
+  position: relative;
+  padding: 0 20px 20px;
+  margin-bottom: 20px;
   background: #f7f8fa;
   border-radius: 10px;
-  padding: 0 20px 20px;
 
-  &.layout-three {
-    min-height: 256px;
-  }
-
-  &.layout-three:nth-child(2) {
+  &.two-col {
     min-height: 456px;
   }
-
-  &.layout-two {
-    width: calc((100% - 20px) / 2);
-    min-height: 276px;
-    display: inline-flex;
-    flex-direction: column;
-  }
 }
 
-.rule-group.layout-two + .rule-group.layout-two {
-  margin-left: 20px;
-  margin-top: -296px;
-  align-self: flex-end;
-}
-
-.group-title {
+.group-head {
   height: 56px;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  font-size: 16px;
-  font-weight: 600;
-  color: #1e273a;
+
+  h2 {
+    margin: 0;
+    font-size: 16px;
+    line-height: 1;
+    color: var(--c-text);
+    font-weight: 600;
+  }
 }
 
-.collapse-caret {
+.collapse-btn {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.caret {
+  display: inline-block;
   width: 0;
   height: 0;
-  border-left: 6px solid transparent;
-  border-right: 6px solid transparent;
+  border-left: 7px solid transparent;
+  border-right: 7px solid transparent;
   border-bottom: 8px solid #8f99a6;
+  transition: transform 0.15s ease;
+
+  &.collapsed {
+    transform: rotate(180deg);
+  }
 }
 
-.rule-grid {
+.group-grid {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 20px;
 }
 
-.layout-two .rule-grid {
+.two-col .group-grid {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
 .rule-card {
-  height: 180px;
-  padding: 0 20px;
+  min-height: 180px;
+  padding: 0 20px 16px;
   background: #fff;
   border-radius: 10px;
-  box-shadow: 0 8px 18px rgba(30, 39, 58, 0.08);
+  box-shadow: 0 4px 10px rgba(229, 230, 235, 0.7);
 }
 
-.layout-two .rule-card {
-  height: 200px;
+.two-col .rule-card {
+  min-height: 180px;
 }
 
 .rule-card-head {
   height: 56px;
-  border-bottom: 1px solid #e5e6eb;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  border-bottom: 1px solid #e5e6eb;
 
   strong {
     font-size: 16px;
-    color: #1e273a;
+    color: var(--c-text);
+    font-weight: 600;
   }
 }
 
-.rule-fields {
-  padding-top: 22px;
+.rule-card-body {
+  padding-top: 24px;
   display: grid;
   grid-template-columns: 1fr;
   gap: 28px;
 
-  &.double {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  &.is-single {
+    padding-top: 40px;
   }
 }
 
-.rule-field label {
+.rule-field {
+  min-width: 0;
+}
+
+.field-label {
   display: block;
-  margin-bottom: 16px;
+  margin-bottom: 18px;
   font-size: 14px;
+  line-height: 20px;
   color: #364560;
 }
 
@@ -243,8 +293,8 @@ onMounted(loadRules)
   display: flex;
   align-items: center;
   gap: 12px;
-  color: #1e273a;
   font-size: 14px;
+  color: var(--c-text);
 
   :deep(.el-input) {
     width: 90px;
@@ -253,16 +303,22 @@ onMounted(loadRules)
   :deep(.el-input__wrapper) {
     height: 32px;
     border-radius: 2px;
-    box-shadow: 0 0 0 1px #d8dee8 inset;
-  }
-
-  em {
-    font-style: normal;
-    white-space: nowrap;
+    box-shadow: 0 0 0 1px #dcdfe6 inset;
   }
 }
 
-.empty-rule {
-  height: 124px;
+.dash {
+  width: 9px;
+  text-align: center;
+}
+
+em {
+  font-style: normal;
+  white-space: nowrap;
+}
+
+:deep(.el-switch.is-checked .el-switch__core) {
+  background-color: #2f54eb;
+  border-color: #2f54eb;
 }
 </style>

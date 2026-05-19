@@ -10,11 +10,13 @@ const props = defineProps({
   selectable: { type: Boolean, default: false },
   rowKey: { type: String, default: 'id' },
   emptyText: { type: String, default: '暂无数据' },
+  actionsWidth: { type: [Number, String], default: 180 },
 })
 
 const emit = defineEmits(['page-change', 'sort', 'selection-change', 'row-click'])
 
 const pageSizes = computed(() => props.pagination?.pageSizes || [10, 20, 50, 100])
+const actionsWidth = computed(() => props.actionsWidth || 180)
 
 function onSizeChange(size) {
   emit('page-change', { page: 1, size })
@@ -64,7 +66,7 @@ function onRowClick(row, col, evt) {
           <template v-else>{{ c.formatter(scope.row[c.prop], scope.row) }}</template>
         </template>
       </el-table-column>
-      <el-table-column v-if="$slots.actions" label="操作" :width="$attrs.actionsWidth || 180" align="center" fixed="right">
+      <el-table-column v-if="$slots.actions" label="操作" :width="actionsWidth" align="center" fixed="right">
         <template #default="scope">
           <slot name="actions" v-bind="scope" />
         </template>
