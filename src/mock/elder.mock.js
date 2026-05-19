@@ -9,6 +9,9 @@ const givenNames = [
   '招娣', '兰芳', '美玲', '淑芬', '惠珍', '永福', '长根', '世昌', '维新', '友亮',
   '春梅', '冬梅', '雪梅', '海燕', '红梅', '志明', '志成', '志远', '国华', '建华',
 ]
+const sketchNames = ['许江', '许万江', '孙发', '吴德顺']
+const sketchAges = [78, 76, 81, 75]
+const sketchBuildings = ['A', 'A', 'B', 'B', 'B', 'C', 'C', 'C', 'C', 'C', 'C', 'D', 'D', 'D', 'D']
 const careLevels = [
   { value: 'self', label: '自理老人' },
   { value: 'half', label: '半失能老人' },
@@ -42,21 +45,22 @@ function genPhone(i) {
   return `136${String(88880000 + i * 7).slice(0, 8)}`
 }
 
-const items = Array.from({ length: 96 }, (_, i) => {
+const items = Array.from({ length: 800 }, (_, i) => {
   const idx = i + 1
+  const isSketchFirstPage = i < 15
   const surname = pick(surnames, i)
   const given = pick(givenNames, Math.floor(rand(i + 1) * givenNames.length))
-  const name = surname + given
-  const genderVal = i % 2 === 0 ? 'male' : 'female'
-  const age = 60 + Math.floor(rand(i + 3) * 35) // 60 - 94
+  const name = isSketchFirstPage ? pick(sketchNames, i) : surname + given
+  const genderVal = isSketchFirstPage ? 'male' : i % 2 === 0 ? 'male' : 'female'
+  const age = isSketchFirstPage ? pick(sketchAges, i) : 60 + Math.floor(rand(i + 3) * 35)
   const birthYear = 2026 - age
-  const careLevel = careLevels[Math.floor(rand(i + 5) * careLevels.length)].value
-  const buildingCode = buildings[i % buildings.length]
-  const floor = (i % 5) + 1
-  const roomNo = 100 + ((i * 3) % 30) + 1 // 101 - 130
-  const bedNo = (i % 4) + 1
+  const careLevel = isSketchFirstPage ? (i % 2 === 0 ? 'full' : 'half') : careLevels[Math.floor(rand(i + 5) * careLevels.length)].value
+  const buildingCode = isSketchFirstPage ? sketchBuildings[i] : buildings[i % buildings.length]
+  const floor = isSketchFirstPage ? 1 : (i % 5) + 1
+  const roomNo = isSketchFirstPage ? 102 : 100 + ((i * 3) % 30) + 1
+  const bedNo = isSketchFirstPage ? 1 : (i % 4) + 1
   const status = i % 11 === 0 ? 'leave' : i % 23 === 0 ? 'exited' : 'living'
-  const emName = pick(surnames, i + 1) + pick(givenNames, (i * 5) % givenNames.length)
+  const emName = isSketchFirstPage ? name : pick(surnames, i + 1) + pick(givenNames, (i * 5) % givenNames.length)
   return {
     id: `elder-${pad(idx)}`,
     seq: idx,
@@ -65,7 +69,7 @@ const items = Array.from({ length: 96 }, (_, i) => {
     birthDate: `${birthYear}-${pad(((i * 7) % 12) + 1)}-${pad(((i * 13) % 28) + 1)}`,
     age,
     idCard: genIdCard(birthYear, i),
-    phone: genPhone(i),
+    phone: isSketchFirstPage ? '13688889999' : genPhone(i),
     buildingCode,
     floor,
     floorInfo: `${buildingCode}栋-${floor}楼`,
@@ -76,7 +80,7 @@ const items = Array.from({ length: 96 }, (_, i) => {
     admissionDate: `${2020 + (i % 5)}-${pad(((i * 3) % 12) + 1)}-${pad(((i * 5) % 28) + 1)}`,
     status,
     emergencyName: emName,
-    emergencyPhone: genPhone(i + 1000),
+    emergencyPhone: isSketchFirstPage ? '13688889999' : genPhone(i + 1000),
     emergencyRelation: relations[i % relations.length],
     remark: '',
     createdAt: `2024-${pad(((i * 3) % 12) + 1)}-${pad(((i * 5) % 28) + 1)} 09:${pad(i % 60)}:00`,
