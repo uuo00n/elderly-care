@@ -7,8 +7,7 @@
 
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Plus, Edit, Delete, MoreFilled, ArrowDown, Upload } from '@element-plus/icons-vue'
-import FormDialog from '@/components/common/FormDialog.vue'
+import { Edit, Delete, MoreFilled, ArrowDown, Upload } from '@element-plus/icons-vue'
 import { roomApi } from '@/api/room'
 
 const buildings = ref([])
@@ -76,14 +75,6 @@ function selectBuilding(code) {
 const buildingDlg = reactive({
   visible: false,
   data: { code: '', name: '', maxFloor: 5, area: '东区' },
-  fields: [
-    { prop: 'code', label: '楼幢号', placeholder: '例如：1 号楼、A 栋' },
-    { prop: 'maxFloor', label: '最大楼层数', type: 'number', placeholder: '例如：5 层，只需填写 5 即可', min: 1, max: 99 },
-  ],
-  rules: {
-    code: [{ required: true, message: '请输入楼幢号', trigger: 'blur' }],
-    maxFloor: [{ required: true, message: '请输入最大楼层数', trigger: 'blur' }],
-  },
 })
 
 function openAddBuilding() {
@@ -124,7 +115,7 @@ async function deleteCurrentBuilding() {
 // ---------- 添加房间 ----------
 const roomDlg = reactive({
   visible: false,
-  data: { buildingCode: '', floor: null, roomNo: '', count: 1 },
+  data: { buildingCode: '', floor: null, roomNo: '' },
 })
 
 const floorOptions = computed(() => {
@@ -133,49 +124,25 @@ const floorOptions = computed(() => {
   return Array.from({ length: b.maxFloor }).map((_, i) => ({ value: i + 1, label: `${i + 1} 楼` }))
 })
 
-const roomFields = computed(() => [
-  {
-    prop: 'buildingCode',
-    label: '所属楼栋',
-    type: 'select',
-    placeholder: '请选择楼栋',
-    options: buildings.value.map((b) => ({
-      value: b.code,
-      label: b.area ? `${b.area} - ${b.name}` : b.name,
-    })),
-  },
-  {
-    prop: 'floor',
-    label: '所属楼层',
-    type: 'select',
-    placeholder: '请选择楼层',
-    options: floorOptions.value,
-  },
-  { prop: 'roomNo', label: '房间号', placeholder: '请输入房间号（如 101）' },
-  { prop: 'count', label: '批量数量', type: 'number', min: 1, max: 50 },
-])
-
-const roomRules = {
-  buildingCode: [{ required: true, message: '请选择楼栋', trigger: 'change' }],
-  floor: [{ required: true, message: '请选择楼层', trigger: 'change' }],
-  roomNo: [{ required: true, message: '请输入房间号', trigger: 'blur' }],
-}
-
 function openAddRoom() {
   if (!currentBuildingCode.value) {
     ElMessage.warning('请先选择楼幢')
     return
   }
-  roomDlg.data = { buildingCode: currentBuildingCode.value, floor: 1, roomNo: '', count: 1 }
+  roomDlg.data = { buildingCode: currentBuildingCode.value, floor: null, roomNo: '' }
   roomDlg.visible = true
 }
 
 async function submitRoom(form) {
+  if (!form.buildingCode || !form.floor || !form.roomNo) {
+    ElMessage.warning('请完整填写房间信息')
+    return
+  }
   const payload = {
     buildingCode: form.buildingCode,
     floor: Number(form.floor),
     roomNo: form.roomNo,
-    count: Number(form.count) || 1,
+    count: 1,
   }
   await roomApi.createRoom(payload)
   ElMessage.success('房间已添加')
@@ -209,6 +176,10 @@ function editRoom(room) {
   editing.visible = true
 }
 async function submitEditRoom(form) {
+  if (!form.roomNo) {
+    ElMessage.warning('请输入房间号')
+    return
+  }
   const target = rooms.value.find((r) => r.id === editing.data.id)
   if (!target) return
   await roomApi.updateRoom({
@@ -233,165 +204,213 @@ function onBuildingMenu(code, key) {
 function onImport(key) {
   ElMessage.info(`导入功能开发中：${key === 'excel' ? 'Excel 文件' : '其它格式'}`)
 }
+
+function selectedBuildingLabel(code) {
+  const b = buildings.value.find((x) => x.code === code)
+  if (!b) return ''
+  return b.area ? `${b.area} - ${b.name}` : b.name
+}
 </script>
 
 <template>
   <div class="room-page">
-    <!-- 左侧楼幢树 -->
-    <aside class="room-aside">
-      <div class="aside-head">
-        <span class="aside-title">楼幢</span>
-        <div class="aside-actions">
-          <el-button type="primary" link class="btn-add" @click="openAddBuilding">
-            <el-icon><Plus /></el-icon>添加
-          </el-button>
-          <el-dropdown trigger="click" @command="onImport">
-            <span class="btn-import">
-              导入<el-icon class="caret"><ArrowDown /></el-icon>
-            </span>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item command="excel">
-                  <el-icon><Upload /></el-icon>Excel 导入
-                </el-dropdown-item>
-                <el-dropdown-item command="template">下载模板</el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
-        </div>
-      </div>
-
-      <ul class="building-list">
-        <li
-          v-for="b in buildings"
-          :key="b.code"
-          class="building-item"
-          :class="{ active: b.code === currentBuildingCode }"
-          @click="selectBuilding(b.code)"
-        >
-          <span class="bi-name">{{ b.name }}</span>
-          <el-dropdown
-            trigger="click"
-            placement="bottom-end"
-            @command="(k) => onBuildingMenu(b.code, k)"
-            @click.stop
-          >
-            <el-icon class="bi-more" @click.stop><MoreFilled /></el-icon>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item command="add-room">添加房间</el-dropdown-item>
-                <el-dropdown-item command="remove" divided>
-                  <span style="color: var(--c-alert)">删除栋号</span>
-                </el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
-        </li>
-        <li v-if="!buildings.length" class="building-empty">暂无楼幢</li>
-      </ul>
-    </aside>
-
-    <!-- 右侧主区域 -->
-    <section class="room-main">
-      <header class="main-head">
-        <h2 class="main-title">{{ currentBuilding ? currentBuilding.name : '请选择楼幢' }}</h2>
-        <div class="main-actions">
-          <el-button type="primary" :icon="Plus" @click="openAddRoom">添加房间</el-button>
-          <el-button class="btn-danger-line" plain :icon="Delete" @click="deleteCurrentBuilding">
-            删除栋号
-          </el-button>
-        </div>
-      </header>
-
-      <div v-loading="loading" class="floor-grid">
-        <div v-for="g in floorGroups" :key="g.floor" class="floor-block">
-          <div class="floor-title">{{ g.floor }} 楼</div>
-          <div class="rooms-grid">
-            <div v-for="r in g.rooms" :key="r.id" class="room-card">
-              <span class="room-no">{{ r.label }}</span>
-              <div class="room-tools">
-                <el-icon class="room-tool" @click.stop="editRoom(r)"><Edit /></el-icon>
-                <el-icon class="room-tool tool-del" @click.stop="removeOneRoom(r)"><Delete /></el-icon>
-              </div>
-            </div>
+    <section class="room-shell">
+      <aside class="room-aside">
+        <div class="aside-head">
+          <span class="aside-title">楼幢</span>
+          <div class="aside-actions">
+            <el-button type="primary" link class="btn-add" @click="openAddBuilding">添加</el-button>
+            <el-dropdown trigger="click" @command="onImport">
+              <span class="btn-import">
+                导入<el-icon class="caret"><ArrowDown /></el-icon>
+              </span>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="excel">
+                    <el-icon><Upload /></el-icon>Excel 导入
+                  </el-dropdown-item>
+                  <el-dropdown-item command="template">下载模板</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
           </div>
         </div>
 
-        <el-empty v-if="!loading && !floorGroups.length" description="该楼幢暂无房间" />
-      </div>
+        <div class="building-root">
+          <el-icon class="root-caret"><ArrowDown /></el-icon>
+          <span>全部楼幢</span>
+        </div>
+
+        <ul class="building-list">
+          <li
+            v-for="b in buildings"
+            :key="b.code"
+            class="building-item"
+            :class="{ active: b.code === currentBuildingCode }"
+            @click="selectBuilding(b.code)"
+          >
+            <span class="bi-name">{{ b.name }}</span>
+            <el-dropdown
+              trigger="click"
+              placement="bottom-end"
+              @command="(k) => onBuildingMenu(b.code, k)"
+              @click.stop
+            >
+              <el-icon class="bi-more" @click.stop><MoreFilled /></el-icon>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="add-room">添加房间</el-dropdown-item>
+                  <el-dropdown-item command="remove" divided>
+                    <span style="color: var(--c-alert)">删除栋号</span>
+                  </el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+          </li>
+          <li v-if="!buildings.length" class="building-empty">暂无楼幢</li>
+        </ul>
+      </aside>
+
+      <section class="room-main">
+        <header class="main-head">
+          <h2 class="main-title">{{ currentBuilding ? currentBuilding.name : '请选择楼幢' }}</h2>
+          <div class="main-actions">
+            <el-button type="primary" class="btn-primary-fixed" @click="openAddRoom">添加房间</el-button>
+            <el-button class="btn-danger-line" plain @click="deleteCurrentBuilding">删除栋号</el-button>
+          </div>
+        </header>
+
+        <div v-loading="loading" class="floor-grid">
+          <div v-for="g in floorGroups" :key="g.floor" class="floor-block">
+            <div class="floor-title">{{ g.floor }} 楼</div>
+            <div class="rooms-grid">
+              <div v-for="r in g.rooms" :key="r.id" class="room-card">
+                <span class="room-no">{{ r.label }}</span>
+                <div class="room-tools">
+                  <el-icon class="room-tool" @click.stop="editRoom(r)"><Edit /></el-icon>
+                  <el-icon class="room-tool tool-del" @click.stop="removeOneRoom(r)"><Delete /></el-icon>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <el-empty v-if="!loading && !floorGroups.length" description="该楼幢暂无房间" />
+        </div>
+      </section>
     </section>
 
-    <!-- 添加楼幢弹窗 -->
-    <FormDialog
+    <el-dialog
       v-model="buildingDlg.visible"
-      v-model:data="buildingDlg.data"
       title="添加楼幢"
       width="400px"
-      label-width="90px"
-      :fields="buildingDlg.fields"
-      :rules="buildingDlg.rules"
-      @submit="submitBuilding"
-    />
+      modal-class="sketch-room-modal"
+      class="sketch-room-dialog"
+      append-to-body
+      destroy-on-close
+    >
+      <el-form class="sketch-form" :model="buildingDlg.data">
+        <el-form-item label="楼幢号">
+          <el-input v-model="buildingDlg.data.code" placeholder="例如：1 号楼、A 栋" />
+        </el-form-item>
+        <el-form-item label="最大楼层数">
+          <el-input-number v-model="buildingDlg.data.maxFloor" :min="1" :max="99" controls-position="right" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="buildingDlg.visible = false">取消</el-button>
+        <el-button type="primary" @click="submitBuilding(buildingDlg.data)">保存</el-button>
+      </template>
+    </el-dialog>
 
-    <!-- 添加房间弹窗 -->
-    <FormDialog
+    <el-dialog
       v-model="roomDlg.visible"
-      v-model:data="roomDlg.data"
       title="添加房间"
       width="400px"
-      label-width="90px"
-      :fields="roomFields"
-      :rules="roomRules"
-      @submit="submitRoom"
-    />
+      modal-class="sketch-room-modal"
+      class="sketch-room-dialog"
+      append-to-body
+      destroy-on-close
+    >
+      <el-form class="sketch-form" :model="roomDlg.data">
+        <el-form-item label="所属楼栋">
+          <div class="readonly-field">{{ selectedBuildingLabel(roomDlg.data.buildingCode) }}</div>
+        </el-form-item>
+        <el-form-item label="所属楼层">
+          <el-select v-model="roomDlg.data.floor" placeholder="请选择楼层">
+            <el-option v-for="o in floorOptions" :key="o.value" :label="o.label" :value="o.value" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="房间号">
+          <el-input v-model="roomDlg.data.roomNo" placeholder="请输入房间号" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="roomDlg.visible = false">取消</el-button>
+        <el-button type="primary" @click="submitRoom(roomDlg.data)">保存</el-button>
+      </template>
+    </el-dialog>
 
-    <!-- 编辑房间号弹窗 -->
-    <FormDialog
+    <el-dialog
       v-model="editing.visible"
-      v-model:data="editing.data"
       title="编辑房间号"
-      width="380px"
-      label-width="90px"
-      :fields="[{ prop: 'roomNo', label: '房间号', placeholder: '请输入房间号' }]"
-      :rules="{ roomNo: [{ required: true, message: '请输入房间号', trigger: 'blur' }] }"
-      @submit="submitEditRoom"
-    />
+      width="400px"
+      modal-class="sketch-room-modal"
+      class="sketch-room-dialog"
+      append-to-body
+      destroy-on-close
+    >
+      <el-form class="sketch-form" :model="editing.data">
+        <el-form-item label="房间号">
+          <el-input v-model="editing.data.roomNo" placeholder="请输入房间号" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="editing.visible = false">取消</el-button>
+        <el-button type="primary" @click="submitEditRoom(editing.data)">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <style scoped lang="scss">
 .room-page {
-  display: flex;
-  gap: 20px;
   padding: 20px;
   background: var(--c-bg);
   min-height: calc(100vh - var(--h-header) - var(--h-tabs));
 }
 
-// ---------- 左侧 ----------
+.room-shell {
+  display: flex;
+  width: 100%;
+  min-height: 986px;
+  overflow: hidden;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 4px 10px rgba(229, 230, 235, 0.7);
+}
+
 .room-aside {
   width: 240px;
   flex: 0 0 240px;
-  background: #fff;
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-  padding: 12px 0 20px;
+  padding: 0;
   display: flex;
   flex-direction: column;
+  border-right: 1px solid #e5e6eb;
 }
 
 .aside-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 16px 12px;
-  border-bottom: 1px solid var(--c-border);
+  height: 56px;
+  padding: 0 20px;
+  border-bottom: 1px solid #e5e6eb;
 }
 
 .aside-title {
   font-size: 16px;
-  font-weight: 600;
-  color: var(--c-text);
+  font-weight: 700;
+  color: #1e273a;
 }
 
 .aside-actions {
@@ -401,20 +420,21 @@ function onImport(key) {
 }
 
 .btn-add {
-  color: var(--brand-primary);
+  height: 32px;
   font-size: 14px;
-  padding: 0 4px;
+  color: #2f54eb;
+  padding: 0;
 }
 
 .btn-import {
   display: inline-flex;
   align-items: center;
-  gap: 2px;
+  gap: 3px;
+  height: 32px;
   font-size: 14px;
-  color: var(--c-text-regular);
+  color: #2f54eb;
   cursor: pointer;
-  padding: 4px 6px;
-  border-radius: var(--radius-sm);
+  padding: 0 4px;
   user-select: none;
 
   &:hover {
@@ -427,10 +447,26 @@ function onImport(key) {
   }
 }
 
+.building-root {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 20px;
+  color: #364560;
+  font-size: 14px;
+}
+
+.root-caret {
+  color: #364560;
+  font-size: 12px;
+  transform: rotate(-90deg);
+}
+
 .building-list {
   list-style: none;
-  margin: 8px 0 0;
-  padding: 0 8px;
+  margin: 0;
+  padding: 0 20px;
 }
 
 .building-item {
@@ -438,10 +474,10 @@ function onImport(key) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 12px;
-  border-radius: var(--radius-md);
+  padding: 0 8px 0 21px;
+  border-radius: 2px;
   cursor: pointer;
-  color: var(--c-text-regular);
+  color: #364560;
   font-size: 14px;
   transition: background 0.15s, color 0.15s;
 
@@ -450,15 +486,15 @@ function onImport(key) {
   }
 
   &.active {
-    background: var(--brand-primary-soft);
-    color: var(--brand-primary);
-    font-weight: 600;
+    background: #f2f3f5;
+    color: #364560;
+    font-weight: 400;
   }
 }
 
 .bi-more {
   font-size: 16px;
-  color: var(--c-text-secondary);
+  color: #2f54eb;
   padding: 4px;
   border-radius: 4px;
 
@@ -475,13 +511,9 @@ function onImport(key) {
   font-size: 13px;
 }
 
-// ---------- 右侧 ----------
 .room-main {
   flex: 1;
-  background: #fff;
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-card);
-  padding: 20px 24px;
+  padding: 0 20px 20px;
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -491,103 +523,207 @@ function onImport(key) {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 16px;
+  height: 56px;
+  margin: 0;
 }
 
 .main-title {
   font-size: 16px;
-  font-weight: 600;
-  color: var(--c-text);
+  font-weight: 700;
+  color: #1e273a;
   margin: 0;
 }
 
 .main-actions {
   display: flex;
-  gap: 12px;
+  gap: 20px;
+}
+
+.btn-primary-fixed,
+.btn-danger-line {
+  width: 90px;
+  height: 32px;
+  border-radius: 2px;
+  font-size: 14px;
 }
 
 .btn-danger-line {
-  color: var(--c-alert);
-  border-color: var(--c-alert);
+  color: #ff3b4a;
+  border-color: #ff3b4a;
   background: #fff;
 
   &:hover {
     color: #fff;
-    background: var(--c-alert);
-    border-color: var(--c-alert);
+    background: #ff3b4a;
+    border-color: #ff3b4a;
   }
 }
 
 .floor-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(520px, 1fr));
   gap: 20px;
   align-content: start;
+  overflow: auto;
+  padding-bottom: 8px;
 }
 
 .floor-block {
   background: #f7f8fa;
-  border-radius: var(--radius-lg);
-  padding: 16px 20px 20px;
+  border-radius: 4px;
+  min-height: 356px;
+  padding: 0 20px 20px;
 }
 
 .floor-title {
+  height: 56px;
+  line-height: 56px;
   font-size: 16px;
-  font-weight: 600;
-  color: var(--c-text);
-  margin-bottom: 12px;
+  font-weight: 700;
+  color: #1e273a;
 }
 
 .rooms-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(4, 145px);
+  gap: 20px;
+  align-content: start;
 }
 
 .room-card {
+  width: 145px;
   height: 80px;
-  background: #fff;
-  border: 1px solid var(--c-border);
-  border-radius: var(--radius-md);
-  padding: 10px 12px;
+  background: #e3ecf2;
+  border: 0;
+  border-radius: 4px;
+  padding: 10px 15px;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  transition: box-shadow 0.15s, border-color 0.15s;
+  transition: box-shadow 0.15s;
 
   &:hover {
-    border-color: var(--brand-primary);
     box-shadow: 0 2px 8px rgba(47, 84, 235, 0.08);
   }
 }
 
 .room-no {
-  font-size: 16px;
-  font-weight: 600;
-  color: var(--c-text);
+  font-size: 24px;
+  line-height: 33px;
+  font-weight: 700;
+  color: #444c59;
 }
 
 .room-tools {
   display: flex;
   justify-content: flex-end;
-  gap: 12px;
+  gap: 14px;
 }
 
 .room-tool {
   font-size: 14px;
-  color: var(--c-text-secondary);
+  color: #2f54eb;
   cursor: pointer;
   padding: 2px;
   border-radius: 4px;
 
   &:hover {
-    color: var(--brand-primary);
-    background: var(--brand-primary-soft);
+    background: rgba(47, 84, 235, 0.08);
+  }
+
+  &.tool-del {
+    color: #ff3b4a;
   }
 
   &.tool-del:hover {
-    color: var(--c-alert);
     background: #fff1f0;
+  }
+}
+
+.readonly-field {
+  height: 32px;
+  line-height: 32px;
+  color: #1e273a;
+  font-size: 14px;
+}
+
+.sketch-form {
+  :deep(.el-form-item) {
+    display: block;
+    margin-bottom: 16px;
+  }
+
+  :deep(.el-form-item__label) {
+    display: block;
+    height: 32px;
+    line-height: 32px;
+    padding: 0;
+    color: #364560;
+    font-size: 14px;
+    text-align: left;
+  }
+
+  :deep(.el-input),
+  :deep(.el-select),
+  :deep(.el-input-number) {
+    width: 360px;
+  }
+
+  :deep(.el-input__wrapper),
+  :deep(.el-select__wrapper) {
+    min-height: 32px;
+    border-radius: 2px;
+    box-shadow: 0 0 0 1px #dcdfe6 inset;
+  }
+}
+
+:global(.sketch-room-modal) {
+  background: rgba(38, 43, 51, 0.6);
+}
+
+:global(.sketch-room-dialog.el-dialog) {
+  border-radius: 10px;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(20, 30, 60, 0.08);
+}
+
+:global(.sketch-room-dialog .el-dialog__header) {
+  height: 49px;
+  padding: 0 20px;
+  margin: 0;
+  border-bottom: 1px solid #e5e6eb;
+}
+
+:global(.sketch-room-dialog .el-dialog__title) {
+  line-height: 48px;
+  color: #1e273a;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+:global(.sketch-room-dialog .el-dialog__headerbtn) {
+  top: 0;
+  width: 48px;
+  height: 48px;
+}
+
+:global(.sketch-room-dialog .el-dialog__body) {
+  padding: 22px 20px 20px;
+}
+
+:global(.sketch-room-dialog .el-dialog__footer) {
+  padding: 0 20px 20px;
+}
+
+:global(.sketch-room-dialog .el-dialog__footer .el-button) {
+  width: 60px;
+  height: 32px;
+  border-radius: 2px;
+}
+
+@media (max-width: 1500px) {
+  .floor-grid {
+    grid-template-columns: 1fr;
   }
 }
 </style>

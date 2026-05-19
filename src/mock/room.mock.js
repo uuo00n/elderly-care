@@ -17,8 +17,7 @@ function seedRooms() {
   rooms = []
   buildings.forEach((b) => {
     for (let f = 1; f <= b.maxFloor; f++) {
-      // 每层 8 间，房间号 {floor}01..{floor}08
-      const count = 6 + (f % 3) // 6~8 间
+      const count = f === 2 ? 9 : 10
       for (let i = 1; i <= count; i++) {
         const roomNo = `${f}${String(i).padStart(2, '0')}`
         rooms.push({
