@@ -1,0 +1,50 @@
+// 全局调色板（取自 Sketch 颐养智善 设计稿，01工作台 等画板）
+:root {
+  /* 主品牌色（Ant 蓝）—— 用于 Header / 主按钮 / 链接 */
+  --brand-primary: #2f54eb;
+  --brand-primary-hover: #1f3fb8;
+  --brand-primary-soft: #f0f5ff;
+  --brand-primary-soft-2: #f8faff;
+
+  /* 业务语义色（与 Sketch 完全一致） */
+  --c-elder: #fc7d28;       /* 老人实时告警顶条/图标背景 */
+  --c-elder-soft: #fff4ea;
+  --c-env: #1ec997;         /* 环境告警 */
+  --c-env-soft: #e3fcf2;
+  --c-env-strong: #00bc8b;  /* 已使用卡片数字色 */
+  --c-device: #2f54eb;      /* 设备故障 */
+  --c-device-soft: #f0f5ff;
+  --c-alert: #ff3b4a;       /* 告警语义红，大标题 */
+  --c-chip-bg: #fefce6;     /* 高频报警 chip 黄底 */
+
+  /* 中性 */
+  --c-text: #1e273a;
+  --c-text-regular: #1e273a;
+  --c-text-secondary: #677280;
+  --c-text-placeholder: #8f99a6;
+  --c-border: #e5e6eb;
+  --c-bg: #f2f4f8;
+  --c-bg-elevated: #ffffff;
+
+  /* 状态色（沿用 Element Plus 默认，保持与告警语义对应） */
+  --c-danger: #ff3b4a;
+  --c-warning: #fc7d28;
+  --c-success: #1ec997;
+  --c-info: #8f99a6;
+
+  /* 布局尺寸（与 Sketch 一致） */
+  --h-header: 56px;
+  --h-tabs: 40px;
+  --w-sidebar: 208px;
+  --w-sidebar-collapsed: 64px;
+
+  /* 圆角 / 阴影 */
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --shadow-card: 0 1px 2px rgba(20, 30, 60, 0.04);
+  --shadow-elevated: 0 4px 16px rgba(20, 30, 60, 0.08);
+}
+
+$brand-primary: #2f54eb;
+$brand-primary-soft: #f0f5ff;

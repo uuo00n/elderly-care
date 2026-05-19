@@ -1,0 +1,26 @@
+// Element Plus 主题变量覆盖 —— 蓝色品牌
+@forward 'element-plus/theme-chalk/src/common/var.scss' with (
+  $colors: (
+    'primary': (
+      'base': #2f54eb,
+    ),
+    'success': (
+      'base': #1ec997,
+    ),
+    'warning': (
+      'base': #fc7d28,
+    ),
+    'danger': (
+      'base': #ff3b4a,
+    ),
+    'info': (
+      'base': #8f99a6,
+    ),
+  ),
+  $border-radius: (
+    'base': 6px,
+    'small': 4px,
+    'round': 20px,
+    'circle': 100%,
+  )
+);

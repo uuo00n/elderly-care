@@ -1,0 +1,341 @@
+<script setup>
+import { onMounted, reactive, ref } from 'vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { Download } from '@element-plus/icons-vue'
+import { warningApi } from '@/api/warning'
+
+const filters = reactive({
+  timeRange: [],
+  type: '血压',
+  level: '紧急',
+  status: '',
+  person: '',
+  room: 'A1-101',
+  deviceType: '手环',
+})
+const list = ref([])
+const loading = ref(false)
+const pagination = reactive({ page: 1, size: 14, total: 0 })
+
+const typeOptions = ['血压', '心率', '血氧', '环境', '设备']
+const levelOptions = ['紧急', '重要', '一般']
+const statusOptions = [
+  { value: '', label: '全部' },
+  { value: 'pending', label: '待处理' },
+  { value: 'processed', label: '已处理' },
+]
+const personOptions = ['许江', '许万江', '孙发', '吴德顺']
+const roomOptions = ['A1-101', 'A1-102', 'B1-101', 'C2-207']
+const deviceOptions = ['手环', '环境监测', '蓝牙网关']
+
+async function loadHistory() {
+  loading.value = true
+  try {
+    const res = await warningApi.listHistory({
+      ...filters,
+      page: pagination.page,
+      size: pagination.size,
+    })
+    list.value = res?.items || []
+    pagination.total = res?.total || 0
+  } finally {
+    loading.value = false
+  }
+}
+
+function search() {
+  pagination.page = 1
+  loadHistory()
+}
+
+function reset() {
+  Object.assign(filters, {
+    timeRange: [],
+    type: '',
+    level: '',
+    status: '',
+    person: '',
+    room: '',
+    deviceType: '',
+  })
+  search()
+}
+
+function onSizeChange(size) {
+  pagination.size = size
+  pagination.page = 1
+  loadHistory()
+}
+
+function onPageChange(page) {
+  pagination.page = page
+  loadHistory()
+}
+
+async function resolve(row) {
+  await warningApi.resolveHistory(row.id, { handler: row.person, remark: '已处理已服用降压药...' })
+  ElMessage.success('处理成功')
+  loadHistory()
+}
+
+async function remove(row) {
+  await ElMessageBox.confirm(`确认删除 ${row.person} 的告警记录？`, '删除告警', {
+    type: 'warning',
+    confirmButtonText: '删除',
+    cancelButtonText: '取消',
+  })
+  await warningApi.removeHistory(row.id)
+  ElMessage.success('删除成功')
+  loadHistory()
+}
+
+function exportRows() {
+  ElMessage.success('正在导出告警历史')
+}
+
+onMounted(loadHistory)
+</script>
+
+<template>
+  <div class="warning-history-page">
+    <section class="history-panel" v-loading="loading">
+      <div class="filter-area">
+        <div class="filter-row">
+          <label class="field wide">
+            <span>时间</span>
+            <el-date-picker
+              v-model="filters.timeRange"
+              type="daterange"
+              start-placeholder="2026-02-030"
+              end-placeholder="2026-02-03"
+              range-separator="→"
+              value-format="YYYY-MM-DD"
+            />
+          </label>
+
+          <label class="field">
+            <span>告警类型</span>
+            <el-select v-model="filters.type">
+              <el-option v-for="item in typeOptions" :key="item" :label="item" :value="item" />
+            </el-select>
+          </label>
+
+          <label class="field">
+            <span>告警级别</span>
+            <el-select v-model="filters.level">
+              <el-option v-for="item in levelOptions" :key="item" :label="item" :value="item" />
+            </el-select>
+          </label>
+
+          <label class="field">
+            <span>处理状态</span>
+            <el-select v-model="filters.status">
+              <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
+            </el-select>
+          </label>
+
+          <label class="field">
+            <span>涉事人员</span>
+            <el-select v-model="filters.person" placeholder="请选择" clearable>
+              <el-option v-for="item in personOptions" :key="item" :label="item" :value="item" />
+            </el-select>
+          </label>
+        </div>
+
+        <div class="filter-row second">
+          <label class="field">
+            <span>涉事房间</span>
+            <el-select v-model="filters.room" clearable>
+              <el-option v-for="item in roomOptions" :key="item" :label="item" :value="item" />
+            </el-select>
+          </label>
+
+          <label class="field device">
+            <span>涉事设备类型</span>
+            <el-select v-model="filters.deviceType" clearable>
+              <el-option v-for="item in deviceOptions" :key="item" :label="item" :value="item" />
+            </el-select>
+          </label>
+
+          <div class="filter-buttons">
+            <el-button type="primary" @click="search">查询</el-button>
+            <el-button @click="reset">重置</el-button>
+          </div>
+
+          <el-button type="primary" class="export-button" :icon="Download" @click="exportRows">导出</el-button>
+        </div>
+      </div>
+
+      <el-table
+        :data="list"
+        stripe
+        class="history-table"
+        :row-style="{ height: '49px' }"
+        :header-row-style="{ height: '52px' }"
+      >
+        <el-table-column type="index" label="序号" width="50" />
+        <el-table-column prop="type" label="告警类型" width="100" />
+        <el-table-column prop="subtype" label="告警子类型" width="150" />
+        <el-table-column prop="person" label="涉事人员" width="120" />
+        <el-table-column prop="room" label="涉事房间" width="100" />
+        <el-table-column prop="deviceType" label="设备类型" width="120" />
+        <el-table-column prop="message" label="告警消息" min-width="280" show-overflow-tooltip />
+        <el-table-column prop="alarmTime" label="告警时间" width="190" />
+        <el-table-column prop="handler" label="处理人" width="110" />
+        <el-table-column prop="remark" label="处理备注" width="180" show-overflow-tooltip />
+        <el-table-column prop="source" label="消息来源" width="140" />
+        <el-table-column label="操作" width="72" fixed="right">
+          <template #default="{ row }">
+            <el-button
+              v-if="row.status === 'pending'"
+              link
+              type="primary"
+              @click="resolve(row)"
+            >
+              处理
+            </el-button>
+            <el-button v-else link class="processed-action" @click="remove(row)">已处理</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+
+      <div class="pagination-row">
+        <el-pagination
+          v-model:current-page="pagination.page"
+          v-model:page-size="pagination.size"
+          layout="sizes, total, prev, pager, next, jumper"
+          :page-sizes="[14, 20, 50, 100]"
+          :total="pagination.total"
+          @size-change="onSizeChange"
+          @current-change="onPageChange"
+        />
+      </div>
+    </section>
+  </div>
+</template>
+
+<style lang="scss" scoped>
+.warning-history-page {
+  padding: 4px;
+  background: var(--c-bg);
+  min-height: 100%;
+}
+
+.history-panel {
+  min-height: 944px;
+  padding: 20px 20px 18px;
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 4px 10px rgba(229, 230, 235, 0.7);
+}
+
+.filter-area {
+  min-height: 109px;
+}
+
+.filter-row {
+  display: grid;
+  grid-template-columns: 348px 226px 225px 225px 225px;
+  column-gap: 72px;
+  align-items: center;
+
+  &.second {
+    margin-top: 18px;
+    grid-template-columns: 219px 247px 130px 1fr;
+    column-gap: 73px;
+  }
+}
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+
+  > span {
+    width: 56px;
+    text-align: right;
+    font-size: 14px;
+    color: #364560;
+    flex: 0 0 auto;
+  }
+
+  &.wide > span {
+    width: 28px;
+  }
+
+  &.device > span {
+    width: 84px;
+  }
+
+  :deep(.el-select) {
+    width: 160px;
+  }
+
+  :deep(.el-date-editor) {
+    width: 310px;
+  }
+}
+
+.filter-buttons {
+  display: flex;
+  gap: 10px;
+
+  :deep(.el-button) {
+    width: 60px;
+    height: 32px;
+    border-radius: 2px;
+    margin: 0;
+  }
+}
+
+.export-button {
+  justify-self: end;
+  width: 70px;
+  height: 32px;
+  border-radius: 2px;
+}
+
+:deep(.el-input__wrapper),
+:deep(.el-select__wrapper) {
+  height: 32px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #d8dee8 inset;
+}
+
+.history-table {
+  margin-top: 24px;
+  font-size: 14px;
+  color: #364560;
+
+  :deep(th.el-table__cell) {
+    background: #fff;
+    color: #1e273a;
+    font-weight: 600;
+  }
+
+  :deep(.el-table__row:nth-child(2n + 1)) {
+    background: #f7f8fa;
+  }
+
+  :deep(.el-table__cell) {
+    border-bottom: 0;
+  }
+}
+
+.processed-action {
+  color: #364560;
+}
+
+.pagination-row {
+  height: 54px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+
+  :deep(.el-pagination) {
+    width: 100%;
+    justify-content: space-between;
+  }
+}
+</style>
