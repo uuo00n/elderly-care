@@ -5,6 +5,8 @@ import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
 import { BarChart, LineChart, PieChart } from 'echarts/charts'
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
+import { Download, Refresh } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
 import { analysisApi } from '@/api/analysis'
 import FilterBar from '@/components/common/FilterBar.vue'
 import StatsCards from '@/components/common/StatsCards.vue'
@@ -23,6 +25,8 @@ const stats = ref([])
 const trend = ref({ labels: [], series: [] })
 const distribution = ref([])
 const rows = ref([])
+const detailVisible = ref(false)
+const activeRow = ref(null)
 
 const isRealtime = computed(() => props.type === 'realtime')
 const pageTitle = computed(() => (isRealtime.value ? '实时 Dashboard' : '离线分析 Dashboard'))
@@ -108,6 +112,15 @@ function reset() {
   search()
 }
 
+async function refresh() {
+  await load()
+  ElMessage.success('数据已刷新')
+}
+
+function exportRows() {
+  ElMessage.success(`已导出 ${pagination.total} 条${pageTitle.value}明细（演示）`)
+}
+
 function onPageChange({ page, size }) {
   pagination.page = page
   pagination.size = size
@@ -120,6 +133,11 @@ function riskType(level) {
   return 'success'
 }
 
+function openDetail(row) {
+  activeRow.value = row
+  detailVisible.value = true
+}
+
 onMounted(load)
 watch(() => props.type, () => {
   reset()
@@ -129,11 +147,17 @@ watch(() => props.type, () => {
 <template>
   <div class="analysis-page">
     <FilterBar
-      v-model="filters"
+      :model-value="filters"
       :fields="filterFields"
+      @update:model-value="(v) => Object.assign(filters, v)"
       @search="search"
       @reset="reset"
-    />
+    >
+      <template #extra>
+        <el-button :icon="Refresh" @click="refresh">刷新</el-button>
+        <el-button :icon="Download" @click="exportRows">导出</el-button>
+      </template>
+    </FilterBar>
 
     <StatsCards :items="stats" />
 
@@ -154,6 +178,7 @@ watch(() => props.type, () => {
       :loading="loading"
       :pagination="pagination"
       @page-change="onPageChange"
+      @row-click="openDetail"
     >
       <template #status="{ row }">
         <el-tag :type="row.status === 'warning' ? 'warning' : 'success'" effect="light">
@@ -164,6 +189,40 @@ watch(() => props.type, () => {
         <el-tag :type="riskType(row.riskLevel)" effect="light">{{ row.riskLevel }}风险</el-tag>
       </template>
     </DataTable>
+
+    <el-drawer
+      v-model="detailVisible"
+      :title="isRealtime ? '实时监测详情' : '离线分析详情'"
+      size="460px"
+      destroy-on-close
+    >
+      <el-descriptions v-if="activeRow" :column="1" border>
+        <template v-if="isRealtime">
+          <el-descriptions-item label="房间">{{ activeRow.room }}</el-descriptions-item>
+          <el-descriptions-item label="老人姓名">{{ activeRow.elderName }}</el-descriptions-item>
+          <el-descriptions-item label="心率">{{ activeRow.heartRate }} 次 / 分</el-descriptions-item>
+          <el-descriptions-item label="血氧">{{ activeRow.oxygen }}%</el-descriptions-item>
+          <el-descriptions-item label="室温">{{ activeRow.temperature }}℃</el-descriptions-item>
+          <el-descriptions-item label="状态">
+            <el-tag :type="activeRow.status === 'warning' ? 'warning' : 'success'" effect="light">
+              {{ activeRow.status === 'warning' ? '异常' : '正常' }}
+            </el-tag>
+          </el-descriptions-item>
+          <el-descriptions-item label="更新时间">{{ activeRow.updatedAt }}</el-descriptions-item>
+        </template>
+        <template v-else>
+          <el-descriptions-item label="统计周期">{{ activeRow.period }}</el-descriptions-item>
+          <el-descriptions-item label="老人姓名">{{ activeRow.elderName }}</el-descriptions-item>
+          <el-descriptions-item label="告警次数">{{ activeRow.warningCount }} 次</el-descriptions-item>
+          <el-descriptions-item label="平均心率">{{ activeRow.avgHeartRate }} 次 / 分</el-descriptions-item>
+          <el-descriptions-item label="平均血氧">{{ activeRow.avgOxygen }}%</el-descriptions-item>
+          <el-descriptions-item label="活动时长">{{ activeRow.activeHours }} 小时</el-descriptions-item>
+          <el-descriptions-item label="风险等级">
+            <el-tag :type="riskType(activeRow.riskLevel)" effect="light">{{ activeRow.riskLevel }}风险</el-tag>
+          </el-descriptions-item>
+        </template>
+      </el-descriptions>
+    </el-drawer>
   </div>
 </template>
 

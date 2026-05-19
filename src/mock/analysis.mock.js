@@ -23,11 +23,30 @@ const offlineRows = Array.from({ length: 48 }, (_, i) => ({
   riskLevel: ['低', '中', '高', '低'][i % 4],
 }))
 
-function pageRows(rows, params) {
+function normalizeTime(value) {
+  if (!value) return 0
+  if (value instanceof Date) return value.getTime()
+  const text = String(value)
+  return new Date(text.length === 7 ? `${text}-01` : text).getTime()
+}
+
+function inRange(value, range) {
+  if (!Array.isArray(range) || range.length !== 2 || !range[0] || !range[1]) return true
+  const time = normalizeTime(value)
+  const start = normalizeTime(range[0])
+  const end = normalizeTime(range[1])
+  return time >= start && time <= end + 86400000
+}
+
+function pageRows(rows, params, dateField) {
   const page = Number(params.page || 1)
   const size = Number(params.size || 10)
   const keyword = params.keyword || ''
-  const filtered = rows.filter((row) => !keyword || row.elderName.includes(keyword) || row.room?.includes(keyword))
+  const filtered = rows.filter((row) => {
+    if (keyword && !row.elderName.includes(keyword) && !row.room?.includes(keyword)) return false
+    if (dateField && !inRange(row[dateField], params.range)) return false
+    return true
+  })
   const start = (page - 1) * size
   return { total: filtered.length, items: filtered.slice(start, start + size) }
 }
@@ -53,7 +72,7 @@ export function register(registerMocks) {
         { name: '关注', value: 18, color: '#fc7d28' },
         { name: '紧急', value: 5, color: '#ff3b4a' },
       ],
-      table: pageRows(realtimeRows, params),
+      table: pageRows(realtimeRows, params, 'updatedAt'),
     }),
     '/api/analysis/offline-dashboard': async ({ params }) => ({
       stats: [
@@ -74,7 +93,7 @@ export function register(registerMocks) {
         { name: '中风险', value: 129, color: '#fc7d28' },
         { name: '高风险', value: 36, color: '#ff3b4a' },
       ],
-      table: pageRows(offlineRows, params),
+      table: pageRows(offlineRows, params, 'period'),
     }),
   })
 }

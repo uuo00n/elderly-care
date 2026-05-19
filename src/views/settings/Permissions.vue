@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Refresh, Select } from '@element-plus/icons-vue'
 import { settingPermissionApi, settingRoleApi } from '@/api/settings'
@@ -85,6 +85,7 @@ async function openRolePermission() {
   try {
     const res = await settingPermissionApi.role(activeRoleId.value)
     const checked = res?.checkedKeys || []
+    await nextTick()
     roleTreeRef.value?.setCheckedKeys(checked)
   } finally {
     roleLoading.value = false

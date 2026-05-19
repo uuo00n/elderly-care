@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Plus, Delete, Upload, Download } from '@element-plus/icons-vue'
+import { Delete, Download, Plus, Upload } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { fetchDict } from '@/api/dict'
 import { deviceResourceApi } from '@/api/device'
@@ -18,42 +18,62 @@ const loading = ref(false)
 const saving = ref(false)
 const rows = ref([])
 const selectedRows = ref([])
-const total = ref(0)
 const onlineOptions = ref([])
 
-const filters = reactive({ deviceNo: '', location: '', onlineStatus: '' })
-const pagination = reactive({ page: 1, size: 10, total: 0 })
-const dialog = reactive({ visible: false, mode: 'create' })
+const filters = reactive({
+  deviceNo: '',
+  location: '',
+  onlineStatus: '',
+})
+
+const pagination = reactive({
+  page: 1,
+  size: 15,
+  total: 0,
+})
+
+const dialog = reactive({
+  visible: false,
+  mode: 'create',
+})
+
 const form = reactive(createDefaultForm())
 
+const metricLabel = computed(() => {
+  if (props.type === 'fall-detection') return '告警能力'
+  if (props.type === 'location-sensors') return '定位能力'
+  if (props.type === 'bindings') return '接入能力'
+  return '监测能力'
+})
+
 const filterFields = computed(() => [
-  { label: '设备编号', prop: 'deviceNo', placeholder: '请输入设备编号' },
-  { label: '安装位置', prop: 'location', placeholder: '请输入房间 / 区域' },
+  { label: '设备编号', prop: 'deviceNo', placeholder: '请输入' },
+  { label: '安装位置', prop: 'location', placeholder: '请输入' },
   { label: '在线状态', prop: 'onlineStatus', type: 'select', options: onlineOptions.value, placeholder: '全部' },
 ])
 
-const columns = [
-  { prop: 'deviceNo', label: '设备编号', minWidth: 150, align: 'center' },
-  { prop: 'sn', label: '设备 SN', minWidth: 160, align: 'center' },
-  { prop: 'deviceName', label: '设备名称', minWidth: 140, align: 'center' },
-  { prop: 'model', label: '设备型号', minWidth: 130, align: 'center' },
-  { prop: 'location', label: '安装位置', minWidth: 120, align: 'center' },
-  { prop: 'installDate', label: '安装日期', minWidth: 120, align: 'center' },
-  { prop: 'onlineStatus', label: '在线状态', minWidth: 100, align: 'center', slot: 'status' },
-  { prop: 'battery', label: '电量', minWidth: 100, align: 'center', slot: 'battery' },
-  { prop: 'metric', label: '监测能力', minWidth: 180, align: 'center' },
-]
+const columns = computed(() => [
+  { prop: 'deviceNo', label: '设备编号', minWidth: 150 },
+  { prop: 'sn', label: '设备SN', minWidth: 160 },
+  { prop: 'deviceName', label: '设备名称', minWidth: 140 },
+  { prop: 'model', label: '设备型号', minWidth: 120 },
+  { prop: 'location', label: '安装位置', minWidth: 120 },
+  { prop: 'installDate', label: '安装日期', minWidth: 120 },
+  { prop: 'onlineStatus', label: '在线状态', minWidth: 100, slot: 'status' },
+  { prop: 'battery', label: '当前电量', minWidth: 100, slot: 'battery' },
+  { prop: 'metric', label: metricLabel.value, minWidth: 180 },
+])
 
 const formFields = computed(() => [
   { prop: 'deviceNo', label: '设备编号' },
-  { prop: 'sn', label: '设备 SN' },
+  { prop: 'sn', label: '设备SN' },
   { prop: 'deviceName', label: '设备名称' },
   { prop: 'model', label: '设备型号' },
   { prop: 'location', label: '安装位置' },
   { prop: 'installDate', label: '安装日期', type: 'date' },
   { prop: 'onlineStatus', label: '在线状态', type: 'select', options: onlineOptions.value },
-  { prop: 'battery', label: '电量', type: 'number', min: 0, max: 100 },
-  { prop: 'metric', label: '监测能力' },
+  { prop: 'battery', label: '当前电量', type: 'number', min: 0, max: 100 },
+  { prop: 'metric', label: metricLabel.value },
   { prop: 'remark', label: '备注', type: 'textarea' },
 ])
 
@@ -67,7 +87,7 @@ function createDefaultForm() {
     location: '',
     installDate: '',
     onlineStatus: 'online',
-    battery: 86,
+    battery: props.type === 'bindings' ? null : 86,
     metric: props.defaultMetric,
     remark: '',
   }
@@ -81,17 +101,23 @@ function labelOf(list, value, fallback = '') {
   return list.find((item) => item.value === value)?.label || fallback
 }
 
-function statusLabel(value) {
-  return labelOf(onlineOptions.value, value, value === 'online' ? '在线' : '离线')
+function statusMeta(value) {
+  return {
+    label: labelOf(onlineOptions.value, value, value === 'online' ? '在线' : '离线'),
+    type: value === 'online' ? 'success' : 'info',
+  }
 }
 
 async function load() {
   loading.value = true
   try {
-    const res = await api.list({ ...filters, page: pagination.page, size: pagination.size })
+    const res = await api.list({
+      ...filters,
+      page: pagination.page,
+      size: pagination.size,
+    })
     rows.value = res.items || []
-    total.value = res.total || 0
-    pagination.total = total.value
+    pagination.total = res.total || 0
   } finally {
     loading.value = false
   }
@@ -121,6 +147,10 @@ function onSizeChange(size) {
   load()
 }
 
+function onSelectionChange(items) {
+  selectedRows.value = items
+}
+
 function openCreate() {
   dialog.mode = 'create'
   resetForm()
@@ -135,7 +165,7 @@ function openEdit(row) {
 
 async function save() {
   if (!form.deviceNo || !form.sn || !form.deviceName || !form.location) {
-    ElMessage.warning('请完善必填信息')
+    ElMessage.warning('请完善设备信息')
     return
   }
   saving.value = true
@@ -155,7 +185,7 @@ async function save() {
 }
 
 async function remove(row) {
-  await ElMessageBox.confirm(`确认删除${row.deviceNo}？此操作不可恢复。`, '提示', {
+  await ElMessageBox.confirm(`确认删除 ${row.deviceNo}？此操作不可恢复。`, '提示', {
     type: 'warning',
     confirmButtonText: '删除',
     cancelButtonText: '取消',
@@ -176,13 +206,13 @@ async function batchRemove() {
     cancelButtonText: '取消',
   })
   await Promise.all(selectedRows.value.map((row) => api.remove(row.id)))
-  ElMessage.success('删除成功')
   selectedRows.value = []
+  ElMessage.success('删除成功')
   await load()
 }
 
-function onSelectionChange(rows) {
-  selectedRows.value = rows
+function feedback(text) {
+  ElMessage.success(`${text}功能已触发（演示）`)
 }
 
 onMounted(async () => {
@@ -205,13 +235,7 @@ onMounted(async () => {
           >
             <el-option v-for="item in field.options" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
-          <el-input
-            v-else
-            v-model="filters[field.prop]"
-            :placeholder="field.placeholder"
-            clearable
-            @keyup.enter="search"
-          />
+          <el-input v-else v-model="filters[field.prop]" :placeholder="field.placeholder" clearable @keyup.enter="search" />
         </label>
         <el-button class="query-btn" type="primary" :loading="loading" @click="search">查询</el-button>
         <el-button class="reset-btn" @click="reset">重置</el-button>
@@ -224,8 +248,8 @@ onMounted(async () => {
           <el-button :icon="Delete" :disabled="!selectedRows.length" @click="batchRemove">批量删除</el-button>
         </div>
         <div class="toolbar-right">
-          <el-button :icon="Upload">导入</el-button>
-          <el-button :icon="Download">导出</el-button>
+          <el-button :icon="Upload" @click="feedback('导入')">导入</el-button>
+          <el-button :icon="Download" @click="feedback('导出')">导出</el-button>
         </div>
       </div>
 
@@ -244,16 +268,19 @@ onMounted(async () => {
           :prop="column.prop"
           :label="column.label"
           :min-width="column.minWidth"
-          :align="column.align"
+          align="center"
         >
           <template v-if="column.slot" #default="{ row }">
-            <el-tag v-if="column.prop === 'onlineStatus'" :type="row.onlineStatus === 'online' ? 'success' : 'info'" effect="light">
-              {{ statusLabel(row.onlineStatus) }}
+            <el-tag v-if="column.prop === 'onlineStatus'" :type="statusMeta(row.onlineStatus).type" effect="light">
+              {{ statusMeta(row.onlineStatus).label }}
             </el-tag>
-            <template v-else-if="column.prop === 'battery'">
+            <span v-else-if="column.prop === 'battery'">
               <span v-if="row.battery == null">未获取</span>
-              <span v-else>{{ row.battery }}%</span>
-            </template>
+              <span v-else class="battery">
+                <span class="battery-icon" />
+                {{ row.battery }}%
+              </span>
+            </span>
           </template>
         </el-table-column>
         <el-table-column label="操作" width="150" fixed="right" align="center">
@@ -266,12 +293,11 @@ onMounted(async () => {
 
       <div class="pager">
         <el-pagination
-          background
-          layout="total, sizes, prev, pager, next, jumper"
-          :total="pagination.total"
-          :page-size="pagination.size"
           :current-page="pagination.page"
-          :page-sizes="[10, 20, 50, 100]"
+          :page-size="pagination.size"
+          :page-sizes="[15, 20, 50, 100]"
+          :total="pagination.total"
+          layout="sizes, total, prev, pager, next, jumper"
           @current-change="onPageChange"
           @size-change="onSizeChange"
         />
@@ -284,9 +310,10 @@ onMounted(async () => {
       width="640px"
       class="device-dialog"
       append-to-body
+      destroy-on-close
     >
       <el-form :model="form" label-width="96px" class="device-form">
-        <el-form-item v-for="field in formFields" :key="field.prop" :label="field.label" :prop="field.prop">
+        <el-form-item v-for="field in formFields" :key="field.prop" :label="field.label">
           <el-select v-if="field.type === 'select'" v-model="form[field.prop]" style="width: 100%" clearable>
             <el-option v-for="item in field.options" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
@@ -324,7 +351,7 @@ onMounted(async () => {
 }
 
 .panel {
-  min-height: calc(100vh - var(--h-header) - var(--h-tabs) - 40px);
+  min-height: calc(100vh - var(--h-header) - var(--h-tabs) - 72px);
   padding: 20px;
   background: #fff;
   border-radius: 10px;
@@ -333,43 +360,37 @@ onMounted(async () => {
 
 .filters {
   display: grid;
-  grid-template-columns: 252px 266px 266px 60px 60px 60px 1fr;
-  column-gap: 56px;
+  grid-template-columns: 266px 266px 266px 60px 60px 60px 1fr;
+  column-gap: 34px;
   align-items: center;
-  height: 32px;
+  min-height: 32px;
   margin-bottom: 20px;
 }
 
 .filter {
   display: grid;
+  grid-template-columns: 56px 200px;
   align-items: center;
+  gap: 10px;
   color: #364560;
   font-size: 14px;
-  line-height: 32px;
-
-  span {
-    text-align: right;
-  }
-
-  :deep(.el-input__wrapper),
-  :deep(.el-select__wrapper) {
-    height: 32px;
-    min-height: 32px;
-    border-radius: 2px;
-    box-shadow: 0 0 0 1px #dcdfe6 inset;
-  }
 }
 
-.filters .filter:nth-child(1),
-.filters .filter:nth-child(2),
-.filters .filter:nth-child(3) {
-  grid-template-columns: 56px 200px;
-  gap: 10px;
+.filter span {
+  text-align: right;
+}
+
+.filter :deep(.el-input__wrapper),
+.filter :deep(.el-select__wrapper) {
+  height: 32px;
+  min-height: 32px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #dcdfe6 inset;
 }
 
 .query-btn,
-.add-btn,
-.reset-btn {
+.reset-btn,
+.add-btn {
   width: 60px;
   height: 32px;
   border-radius: 2px;
@@ -379,7 +400,7 @@ onMounted(async () => {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 0 0 12px;
+  margin-bottom: 12px;
 }
 
 .toolbar-left,
@@ -404,16 +425,42 @@ onMounted(async () => {
   :deep(.el-table__row) {
     height: 49px;
   }
+}
 
-  :deep(.cell) {
-    line-height: 20px;
-  }
+.battery {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.battery-icon {
+  width: 16px;
+  height: 10px;
+  border: 1px solid #1ec997;
+  border-radius: 2px;
+  position: relative;
+}
+
+.battery-icon::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 2px;
+  width: 8px;
+  height: 4px;
+  background: #1ec997;
 }
 
 .pager {
   display: flex;
   justify-content: flex-end;
   padding-top: 20px;
+}
+
+.device-form {
+  :deep(.el-form-item) {
+    margin-bottom: 12px;
+  }
 }
 
 :deep(.device-dialog) {
@@ -439,19 +486,7 @@ onMounted(async () => {
   padding: 16px 20px 0;
 }
 
-.device-form {
-  :deep(.el-form-item) {
-    margin-bottom: 12px;
-  }
-}
-
 :deep(.device-dialog .el-dialog__footer) {
   padding: 16px 20px 20px;
-
-  .el-button {
-    width: 60px;
-    height: 32px;
-    border-radius: 2px;
-  }
 }
 </style>
