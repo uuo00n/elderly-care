@@ -61,6 +61,20 @@ function setEnabled(item, value) {
   }
 }
 
+function syncParentState(items) {
+  items.forEach((item) => {
+    if (item.children?.length) {
+      syncParentState(item.children)
+      item.enabled = item.children.some((child) => child.enabled)
+    }
+  })
+}
+
+function onNodeSwitch(data, value) {
+  setEnabled(data, value)
+  syncParentState(permissions.value)
+}
+
 async function save() {
   saving.value = true
   try {
@@ -72,7 +86,9 @@ async function save() {
 }
 
 function collectChecked(ids = []) {
-  return ids.map(String)
+  const checked = ids.map(String)
+  const halfChecked = roleTreeRef.value?.getHalfCheckedKeys?.().map(String) || []
+  return Array.from(new Set([...checked, ...halfChecked]))
 }
 
 async function openRolePermission() {
@@ -157,7 +173,7 @@ onMounted(load)
               v-model="data.enabled"
               active-text="启用"
               inactive-text="停用"
-              @change="(value) => setEnabled(data, value)"
+              @change="(value) => onNodeSwitch(data, value)"
             />
           </div>
         </template>

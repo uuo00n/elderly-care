@@ -4,8 +4,14 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { warningApi } from '@/api/warning'
 
 const loading = ref(false)
+const resolving = ref(false)
 const list = ref([])
 const pagination = reactive({ page: 1, size: 14, total: 0 })
+const resolveDialog = reactive({
+  visible: false,
+  row: null,
+  form: { handler: '', remark: '' },
+})
 
 const filters = reactive({
   timeRange: [],
@@ -88,13 +94,33 @@ function onPageChange(page) {
   loadHistory()
 }
 
-async function resolve(row) {
-  await warningApi.resolveHistory(row.id, {
-    handler: row.person,
-    remark: '已处理已服用降压药...',
-  })
-  ElMessage.success('处理成功')
-  loadHistory()
+function openResolve(row) {
+  resolveDialog.row = row
+  resolveDialog.form = {
+    handler: row.handler || '系统管理员',
+    remark: row.remark || '',
+  }
+  resolveDialog.visible = true
+}
+
+async function submitResolve() {
+  if (!resolveDialog.form.handler) {
+    ElMessage.warning('请填写处理人')
+    return
+  }
+  if (!resolveDialog.form.remark) {
+    ElMessage.warning('请填写处理备注')
+    return
+  }
+  resolving.value = true
+  try {
+    await warningApi.resolveHistory(resolveDialog.row.id, resolveDialog.form)
+    ElMessage.success('处理成功')
+    resolveDialog.visible = false
+    loadHistory()
+  } finally {
+    resolving.value = false
+  }
 }
 
 async function remove(row) {
@@ -109,7 +135,7 @@ async function remove(row) {
 }
 
 function exportRows() {
-  ElMessage.success('正在导出告警历史')
+  ElMessage.success(`已导出 ${pagination.total} 条告警历史（演示）`)
 }
 
 onMounted(loadHistory)
@@ -203,8 +229,8 @@ onMounted(loadHistory)
         <el-table-column prop="source" label="消息来源" width="140" />
         <el-table-column label="操作" width="72" fixed="right">
           <template #default="{ row }">
-            <el-button v-if="row.status === 'pending'" link type="primary" @click="resolve(row)">处理</el-button>
-            <el-button v-else link class="processed-action" @click="remove(row)">已处理</el-button>
+            <el-button v-if="row.status === 'pending'" link type="primary" @click="openResolve(row)">处理</el-button>
+            <el-button v-else link class="processed-action" @click="remove(row)">删除</el-button>
           </template>
         </el-table-column>
       </el-table>
@@ -221,6 +247,34 @@ onMounted(loadHistory)
         />
       </footer>
     </section>
+
+    <el-dialog
+      v-model="resolveDialog.visible"
+      title="处理告警"
+      width="520px"
+      :close-on-click-modal="false"
+      append-to-body
+      destroy-on-close
+    >
+      <el-form :model="resolveDialog.form" label-width="84px">
+        <el-form-item label="涉事人员">
+          <el-input :model-value="resolveDialog.row?.person || ''" disabled />
+        </el-form-item>
+        <el-form-item label="告警消息">
+          <el-input :model-value="resolveDialog.row?.message || ''" disabled />
+        </el-form-item>
+        <el-form-item label="处理人" required>
+          <el-input v-model="resolveDialog.form.handler" placeholder="请输入处理人" />
+        </el-form-item>
+        <el-form-item label="处理备注" required>
+          <el-input v-model="resolveDialog.form.remark" type="textarea" :rows="3" placeholder="请输入处理备注" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="resolveDialog.visible = false">取消</el-button>
+        <el-button type="primary" :loading="resolving" @click="submitResolve">确认处理</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 

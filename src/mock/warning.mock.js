@@ -103,6 +103,8 @@ function filterHistory(items, q = {}) {
     if (q.person && !it.person.includes(q.person)) return false
     if (q.room && it.room !== q.room) return false
     if (q.deviceType && it.deviceType !== q.deviceType) return false
+    if (q.startTime && it.alarmTime.slice(0, 10) < q.startTime) return false
+    if (q.endTime && it.alarmTime.slice(0, 10) > q.endTime) return false
     return true
   })
 }

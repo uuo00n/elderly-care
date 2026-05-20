@@ -1,6 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { warningApi } from '@/api/warning'
 
 const loading = ref(false)
@@ -39,7 +39,13 @@ async function loadRules() {
 }
 
 async function onToggle(rule) {
-  await warningApi.toggleRule(rule.id, rule.enabled)
+  const previous = !rule.enabled
+  try {
+    await warningApi.toggleRule(rule.id, rule.enabled)
+  } catch (err) {
+    rule.enabled = previous
+    throw err
+  }
 }
 
 function validateGroups(list) {
@@ -56,6 +62,20 @@ function validateGroups(list) {
   return ''
 }
 
+function normalizeNumberFields(list) {
+  return list.map((group) => ({
+    ...group,
+    rules: (group.rules || []).map((rule) => ({
+      ...rule,
+      fields: (rule.fields || []).map((field) => ({
+        ...field,
+        min: Number(field.min),
+        max: Number(field.max),
+      })),
+    })),
+  }))
+}
+
 async function saveRules() {
   const message = validateGroups(groups.value)
   if (message) {
@@ -64,7 +84,7 @@ async function saveRules() {
   }
   saving.value = true
   try {
-    groups.value = normalizeGroups(await warningApi.saveRules({ groups: groups.value }))
+    groups.value = normalizeGroups(await warningApi.saveRules({ groups: normalizeNumberFields(groups.value) }))
     ElMessage.success('保存成功')
   } finally {
     saving.value = false
@@ -72,6 +92,11 @@ async function saveRules() {
 }
 
 async function resetRules() {
+  await ElMessageBox.confirm('确认恢复默认预警规则？当前未保存修改将丢失。', '恢复默认', {
+    type: 'warning',
+    confirmButtonText: '恢复默认',
+    cancelButtonText: '取消',
+  })
   groups.value = normalizeGroups(await warningApi.resetRules())
   ElMessage.success('已恢复默认')
 }
@@ -124,9 +149,9 @@ onMounted(loadRules)
               <div v-for="field in rule.fields" :key="field.label" class="rule-field">
                 <span class="field-label">{{ field.label }}</span>
                 <div class="range-editor">
-                  <el-input v-model="field.min" />
+                  <el-input-number v-model="field.min" :controls="false" />
                   <span class="dash">-</span>
-                  <el-input v-model="field.max" />
+                  <el-input-number v-model="field.max" :controls="false" />
                   <em>{{ field.unit }}</em>
                 </div>
               </div>
@@ -296,7 +321,7 @@ onMounted(loadRules)
   font-size: 14px;
   color: var(--c-text);
 
-  :deep(.el-input) {
+  :deep(.el-input-number) {
     width: 90px;
   }
 
