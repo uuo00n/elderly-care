@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { Delete, Download, Plus, Upload } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import FilterBar from '@/components/common/FilterBar.vue'
@@ -117,8 +117,15 @@ async function batchRemove() {
   await page.batchRemove()
 }
 
-function feedback(text) {
-  ElMessage.success(`${text}功能已触发（演示）`)
+async function importRows() {
+  const res = await api.import?.({ count: 3 })
+  ElMessage.success(`导入成功${res?.imported ? `，新增 ${res.imported} 条` : ''}`)
+  await page.load()
+}
+
+async function exportRows() {
+  const res = await api.export?.({ ...filters })
+  ElMessage.success(`导出成功${res?.exported != null ? `，共 ${res.exported} 条` : ''}`)
 }
 
 onMounted(async () => {
@@ -136,11 +143,7 @@ onMounted(async () => {
         @update:model-value="(v) => Object.assign(filters, v)"
         @search="page.search"
         @reset="page.reset"
-      >
-        <template #extra>
-          <el-button type="primary" :icon="Plus" @click="openCreate">添加</el-button>
-        </template>
-      </FilterBar>
+      />
 
       <div class="toolbar">
         <div class="toolbar-left">
@@ -148,8 +151,8 @@ onMounted(async () => {
           <el-button :icon="Delete" :disabled="!selection.length" @click="batchRemove">批量删除</el-button>
         </div>
         <div class="toolbar-right">
-          <el-button :icon="Upload" @click="feedback('导入')">导入</el-button>
-          <el-button :icon="Download" @click="feedback('导出')">导出</el-button>
+          <el-button :icon="Upload" @click="importRows">导入</el-button>
+          <el-button :icon="Download" @click="exportRows">导出</el-button>
         </div>
       </div>
 

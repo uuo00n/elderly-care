@@ -152,9 +152,9 @@ async function saveDevice() {
 
 function openBind(row) {
   bindDialog.row = row
-  bindDialog.keyword = row.userName || '邓紫薇'
-  bindDialog.selectedUserId = row.userId || 'elder-001'
-  bindDialog.selectedUserName = row.userName || '邓紫薇'
+  bindDialog.keyword = row.userName || ''
+  bindDialog.selectedUserId = row.userId || ''
+  bindDialog.selectedUserName = row.userName || ''
   bindDialog.visible = true
 }
 
@@ -184,6 +184,10 @@ async function saveBind() {
 }
 
 async function unbind(row) {
+  if (row.bindStatus !== 'bound') {
+    ElMessage.warning('当前手环未绑定使用人')
+    return
+  }
   await ElMessageBox.confirm(`确认解绑 ${row.deviceNo} 的使用人？`, '解绑', {
     type: 'warning',
     confirmButtonText: '解绑',
@@ -191,6 +195,17 @@ async function unbind(row) {
   })
   await wearableApi.unbindUser(row.id)
   ElMessage.success('解绑成功')
+  await load()
+}
+
+async function remove(row) {
+  await ElMessageBox.confirm(`确认删除手环 ${row.deviceNo}？此操作不可恢复。`, '提示', {
+    type: 'warning',
+    confirmButtonText: '删除',
+    cancelButtonText: '取消',
+  })
+  await wearableApi.remove(row.id)
+  ElMessage.success('删除成功')
   await load()
 }
 
@@ -278,8 +293,9 @@ onMounted(async () => {
             <el-table-column label="操作" width="190" fixed="right">
               <template #default="{ row }">
                 <el-button link type="primary" @click="openEdit(row)">编辑</el-button>
-                <el-button link type="primary" @click="openBind(row)">绑定使用人</el-button>
-                <el-button link type="danger" @click="unbind(row)">解绑</el-button>
+                <el-button v-if="row.bindStatus !== 'bound'" link type="primary" @click="openBind(row)">绑定使用人</el-button>
+                <el-button v-else link type="primary" @click="unbind(row)">解绑</el-button>
+                <el-button link type="danger" @click="remove(row)">删除</el-button>
               </template>
             </el-table-column>
           </el-table>

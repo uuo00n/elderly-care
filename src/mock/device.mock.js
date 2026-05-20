@@ -111,6 +111,16 @@ export function register(registerMocks) {
       const start = (page - 1) * size
       return { total: filtered.length, items: filtered.slice(start, start + size) }
     },
+    '/api/device/:type/export': async ({ params, pathParams }) => {
+      const source = resourceStore[pathParams.type] || []
+      const filtered = source.filter((item) => {
+        if (params.deviceNo && !item.deviceNo.includes(params.deviceNo)) return false
+        if (params.location && !item.location.includes(params.location)) return false
+        if (params.onlineStatus && item.onlineStatus !== params.onlineStatus) return false
+        return true
+      })
+      return { exported: filtered.length, fileName: `${pathParams.type}-devices.xlsx` }
+    },
   })
 
   registerMocks('POST', {
@@ -169,6 +179,37 @@ export function register(registerMocks) {
       resourceStore[type].unshift(row)
       return row
     },
+    '/api/device/:type/batch-delete': async ({ body, pathParams }) => {
+      const ids = Array.isArray(body?.ids) ? body.ids : []
+      const list = resourceStore[pathParams.type] || []
+      const idSet = new Set(ids)
+      resourceStore[pathParams.type] = list.filter((item) => !idSet.has(item.id))
+      return { removed: list.length - resourceStore[pathParams.type].length }
+    },
+    '/api/device/:type/import': async ({ body, pathParams }) => {
+      const type = pathParams.type
+      const meta = resourceMeta[type] || resourceMeta['environment-sensors']
+      const count = Number(body?.count || 3)
+      const created = Array.from({ length: count }, () => {
+        const id = resourceAutoId++
+        return {
+          id: `${type}-${id}`,
+          deviceNo: `${meta.prefix}${id}`,
+          sn: `${meta.prefix}-SN-${id}`,
+          model: meta.model,
+          deviceName: `${meta.name}${id}`,
+          location: 'A1-101',
+          installDate: '2025-10-02',
+          onlineStatus: 'online',
+          battery: type === 'bindings' ? null : 86,
+          metric: meta.metric,
+          remark: '导入设备',
+        }
+      })
+      resourceStore[type] = resourceStore[type] || []
+      resourceStore[type].unshift(...created)
+      return { imported: created.length }
+    },
   })
 
   registerMocks('PUT', {
@@ -189,6 +230,12 @@ export function register(registerMocks) {
   })
 
   registerMocks('DELETE', {
+    '/api/device/wearables/:id': async ({ pathParams }) => {
+      const index = items.findIndex((item) => item.id === pathParams.id)
+      if (index < 0) throw Object.assign(new Error('设备不存在'), { code: 404 })
+      items.splice(index, 1)
+      return { ok: true }
+    },
     '/api/device/:type/:id': async ({ pathParams }) => {
       const list = resourceStore[pathParams.type] || []
       const before = list.length
@@ -196,4 +243,5 @@ export function register(registerMocks) {
       return { ok: resourceStore[pathParams.type].length < before }
     },
   })
+
 }

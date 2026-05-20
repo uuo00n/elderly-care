@@ -12,6 +12,10 @@ export function updateWearable(payload) {
   return request.put('/api/device/wearables', payload)
 }
 
+export function removeWearable(id) {
+  return request.delete(`/api/device/wearables/${id}`)
+}
+
 export function bindWearableUser(id, payload) {
   return request.post(`/api/device/wearables/${id}/bind`, payload)
 }
@@ -36,10 +40,23 @@ export function removeDevice(type, id) {
   return request.delete(`/api/device/${type}/${id}`)
 }
 
+export function batchRemoveDevice(type, ids) {
+  return request.post(`/api/device/${type}/batch-delete`, { ids })
+}
+
+export function importDevices(type, payload = {}) {
+  return request.post(`/api/device/${type}/import`, payload)
+}
+
+export function exportDevices(type, params = {}) {
+  return request.get(`/api/device/${type}/export`, params)
+}
+
 export const wearableApi = {
   list: fetchWearableList,
   create: createWearable,
   update: updateWearable,
+  remove: removeWearable,
   bindUser: bindWearableUser,
   unbindUser: unbindWearableUser,
 }
@@ -50,5 +67,8 @@ export function deviceResourceApi(type) {
     create: (payload) => createDevice(type, payload),
     update: (payload) => updateDevice(type, payload),
     remove: (id) => removeDevice(type, id),
+    batchRemove: (ids) => batchRemoveDevice(type, ids),
+    import: (payload) => importDevices(type, payload),
+    export: (params) => exportDevices(type, params),
   }
 }
