@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { Close, Download, Search, Refresh, Select } from '@element-plus/icons-vue'
 import { warningApi } from '@/api/warning'
 
 const loading = ref(false)
@@ -203,11 +204,11 @@ onMounted(loadHistory)
           </label>
 
           <div class="filter-actions">
-            <el-button type="primary" @click="search">查询</el-button>
-            <el-button @click="reset">重置</el-button>
+            <el-button type="primary" :icon="Search" @click="search">查询</el-button>
+            <el-button :icon="Refresh" @click="reset">重置</el-button>
           </div>
 
-          <el-button type="primary" class="export-btn" @click="exportRows">导出</el-button>
+          <el-button type="primary" :icon="Download" class="export-btn" @click="exportRows">导出</el-button>
         </div>
       </header>
 
@@ -271,8 +272,8 @@ onMounted(loadHistory)
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="resolveDialog.visible = false">取消</el-button>
-        <el-button type="primary" :loading="resolving" @click="submitResolve">确认处理</el-button>
+        <el-button :icon="Close" @click="resolveDialog.visible = false">取消</el-button>
+        <el-button type="primary" :icon="Select" :loading="resolving" @click="submitResolve">确认处理</el-button>
       </template>
     </el-dialog>
   </div>
@@ -291,6 +292,7 @@ onMounted(loadHistory)
   background: var(--c-bg-elevated);
   border-radius: 10px;
   box-shadow: 0 4px 10px rgba(229, 230, 235, 0.7);
+  min-width: 0;
 }
 
 .filter-panel {
@@ -298,18 +300,17 @@ onMounted(loadHistory)
 }
 
 .filters-line {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  column-gap: 72px;
+  gap: 18px 32px;
 
   &.first {
-    grid-template-columns: 348px 226px 225px 225px 225px;
+    padding-right: 0;
   }
 
   &.second {
     margin-top: 18px;
-    grid-template-columns: 219px 247px 130px 1fr;
-    column-gap: 73px;
   }
 }
 
@@ -320,23 +321,25 @@ onMounted(loadHistory)
   min-width: 0;
 
   > span {
-    width: 56px;
     flex: 0 0 auto;
+    min-width: max-content;
     text-align: right;
     font-size: 14px;
     color: #364560;
+    white-space: nowrap;
+    word-break: keep-all;
   }
 
   &.time > span {
-    width: 28px;
+    min-width: max-content;
   }
 
   &.room > span {
-    width: 56px;
+    min-width: max-content;
   }
 
   &.device > span {
-    width: 84px;
+    min-width: max-content;
   }
 
   :deep(.el-select),
@@ -352,26 +355,27 @@ onMounted(loadHistory)
 .filter-actions {
   display: flex;
   gap: 10px;
+  flex-wrap: wrap;
 
   :deep(.el-button) {
-    width: 60px;
+    min-width: 72px;
     height: 32px;
     margin: 0;
-    border-radius: 2px;
+    border-radius: var(--radius-control);
   }
 }
 
 .export-btn {
-  width: 70px;
+  min-width: 72px;
   height: 32px;
-  justify-self: end;
-  border-radius: 2px;
+  margin-left: auto;
+  border-radius: var(--radius-control);
 }
 
 :deep(.el-input__wrapper),
 :deep(.el-select__wrapper) {
   height: 32px;
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   box-shadow: 0 0 0 1px #dcdfe6 inset;
 }
 
@@ -379,6 +383,7 @@ onMounted(loadHistory)
   margin-top: 24px;
   color: #364560;
   font-size: 14px;
+  width: 100%;
 
   :deep(.el-table__header-wrapper th.el-table__cell) {
     background: #fff;
@@ -402,12 +407,22 @@ onMounted(loadHistory)
 .pager-row {
   display: flex;
   align-items: flex-end;
-  justify-content: space-between;
+  justify-content: flex-end;
   height: 54px;
+  overflow-x: auto;
 
   :deep(.el-pagination) {
-    width: 100%;
-    justify-content: space-between;
+    min-width: max-content;
+  }
+}
+
+@media (max-width: 1280px) {
+  .filters-line {
+    gap: 12px 20px;
+  }
+
+  .export-btn {
+    margin-left: 0;
   }
 }
 </style>

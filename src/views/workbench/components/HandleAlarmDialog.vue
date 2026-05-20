@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import { ElMessage } from 'element-plus'
+import { Close, Select } from '@element-plus/icons-vue'
 import { formatDateTime } from '@/utils/format'
 import { handleAlarm } from '@/api/workbench'
 
@@ -68,8 +69,8 @@ async function onSubmit() {
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button @click="visible = false">关闭</el-button>
-      <el-button type="primary" :loading="loading" @click="onSubmit">保存处理</el-button>
+      <el-button :icon="Close" @click="visible = false">关闭</el-button>
+      <el-button type="primary" :icon="Select" :loading="loading" @click="onSubmit">保存处理</el-button>
     </template>
   </el-dialog>
 </template>

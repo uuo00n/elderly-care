@@ -32,7 +32,8 @@ function gotoMore() {
 
 <style lang="scss" scoped>
 .history-panel {
-  width: 500px;
+  width: min(500px, 100%);
+  min-width: 0;
   height: 300px;
   background: #fff;
   display: flex;

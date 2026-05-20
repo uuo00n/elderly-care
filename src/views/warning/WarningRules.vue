@@ -1,6 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { Refresh, Select } from '@element-plus/icons-vue'
 import { warningApi } from '@/api/warning'
 
 const loading = ref(false)
@@ -116,8 +117,8 @@ onMounted(loadRules)
       <header class="page-head">
         <h1>预警规则设置</h1>
         <div class="page-actions">
-          <el-button type="primary" :loading="saving" @click="saveRules">保存</el-button>
-          <el-button @click="resetRules">恢复默认</el-button>
+          <el-button type="primary" :icon="Select" :loading="saving" @click="saveRules">保存</el-button>
+          <el-button :icon="Refresh" @click="resetRules">恢复默认</el-button>
         </div>
       </header>
 
@@ -196,12 +197,15 @@ onMounted(loadRules)
 .page-actions {
   display: flex;
   gap: 20px;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-left: auto;
 
   :deep(.el-button) {
-    width: 90px;
+    min-width: 90px;
     height: 32px;
     margin: 0;
-    border-radius: 2px;
+    border-radius: var(--radius-control);
   }
 }
 
@@ -327,7 +331,7 @@ onMounted(loadRules)
 
   :deep(.el-input__wrapper) {
     height: 32px;
-    border-radius: 2px;
+    border-radius: var(--radius-control);
     box-shadow: 0 0 0 1px #dcdfe6 inset;
   }
 }

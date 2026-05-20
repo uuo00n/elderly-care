@@ -104,7 +104,10 @@ onMounted(loadAll)
   align-items: stretch;
 }
 .alarms { flex: 1; min-width: 0; }
-.history { flex-shrink: 0; }
+.history {
+  flex: 0 1 500px;
+  min-width: 0;
+}
 @media (max-width: 1500px) {
   .section-row { flex-wrap: wrap; }
   .history { width: 100%; }

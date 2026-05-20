@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
+import { Refresh, Search, Setting } from '@element-plus/icons-vue'
 import { fetchDicts } from '@/api/dict'
 import { queryApi } from '@/api/query'
 
@@ -77,9 +78,11 @@ onMounted(async () => {
           <span>关键字</span>
           <input v-model.trim="filters.keyword" placeholder="姓名/房间/指标" @keyup.enter="load" />
         </label>
-        <button class="primary-btn" @click="load">查询</button>
-        <button class="plain-btn" @click="reset">重置</button>
-        <button class="plain-btn wide" @click="setDefault">设为默认</button>
+        <el-button type="primary" :icon="Search" class="query-btn" @click="load">查询</el-button>
+        <div class="page-actions filter-actions">
+          <el-button :icon="Refresh" @click="reset">重置</el-button>
+          <el-button :icon="Setting" @click="setDefault">设为默认</el-button>
+        </div>
       </div>
 
       <div class="panorama-head">
@@ -119,82 +122,84 @@ onMounted(async () => {
 
 <style lang="scss" scoped>
 .query-page {
+  min-width: 0;
   min-height: calc(100vh - var(--h-header) - var(--h-tabs) - 32px);
   margin: 4px;
 }
 .query-card {
+  min-width: 0;
   min-height: calc(100vh - var(--h-header) - var(--h-tabs) - 40px);
   background: #fff;
   border-radius: 10px;
   padding: 20px;
 }
 .filter-row {
-  display: grid;
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  column-gap: 10px;
+  gap: 12px 12px;
 }
 .panorama-filter {
-  grid-template-columns: 238px 1fr 238px 1fr 266px 1fr 260px 54px 60px 80px;
+  width: 100%;
 }
 label {
   display: flex;
+  flex: 0 1 300px;
   align-items: center;
   gap: 10px;
   color: #364560;
   font-size: 14px;
 }
 label span {
-  width: 28px;
+  flex: 0 0 auto;
+  min-width: max-content;
   text-align: right;
+  white-space: nowrap;
+  word-break: keep-all;
 }
 select {
-  width: 200px;
+  width: 100%;
+  min-width: 0;
   height: 32px;
   border: 1px solid #d9dee8;
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   padding: 0 28px 0 10px;
   color: #364560;
   background: #fff;
   outline: none;
 }
 input {
-  width: 200px;
+  width: 100%;
+  min-width: 0;
   height: 32px;
   border: 1px solid #d9dee8;
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   padding: 0 10px;
   color: #364560;
   background: #fff;
   outline: none;
   box-sizing: border-box;
 }
-.primary-btn,
-.plain-btn {
-  height: 32px;
-  border-radius: 2px;
-  border: 0;
-  font-size: 14px;
-  cursor: pointer;
+.query-btn {
+  flex: 0 0 auto;
+  min-width: 72px;
+  padding: 0;
 }
-.primary-btn {
-  width: 60px;
-  color: #fff;
-  background: #2f54eb;
+
+.filter-actions {
+  flex: 1 1 auto;
+  min-width: 180px;
 }
-.plain-btn {
-  width: 60px;
-  color: #364560;
-  background: #fff;
-  border: 1px solid #b9c2cb;
-}
-.plain-btn.wide { width: 80px; }
 .panorama-head {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  gap: 12px 28px;
   margin-top: 15px;
-  height: 40px;
+  min-height: 40px;
 }
 h2 {
+  flex: 0 0 auto;
   margin: 0;
   font-size: 16px;
   font-weight: 600;
@@ -202,9 +207,12 @@ h2 {
 }
 .legend {
   display: flex;
+  flex: 1;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  margin-left: 246px;
+  min-width: 0;
+  margin-left: 218px;
   color: #364560;
   font-size: 14px;
 }
@@ -226,6 +234,8 @@ h2 {
 .dot.warning { background: #fc7d28; }
 .panorama-box {
   position: relative;
+  width: 100%;
+  min-width: 0;
   height: calc(100vh - var(--h-header) - var(--h-tabs) - 205px);
   min-height: 520px;
   margin-top: 16px;
@@ -247,17 +257,20 @@ h2 {
 .floor-shell {
   position: relative;
   width: calc(100% - 56px);
+  min-width: 0;
   height: calc(100% - 48px);
   border: 2px solid #ccd3df;
   background: rgba(255, 255, 255, 0.7);
 }
 .room-grid {
   display: grid;
+  min-width: 0;
   grid-template-columns: repeat(5, 1fr);
   grid-template-rows: repeat(2, 1fr);
   height: 100%;
 }
 .room-cell {
+  min-width: 0;
   display: flex;
   align-items: flex-start;
   justify-content: flex-start;
@@ -318,5 +331,26 @@ h2 {
 .map-marker.environment.warning .marker-dot,
 .map-marker.warning .marker-dot {
   background: #fc7d28;
+}
+
+@media (max-width: 1500px) {
+  label {
+    flex-basis: 268px;
+  }
+
+  .legend {
+    margin-left: 120px;
+  }
+}
+
+@media (max-width: 1280px) {
+  .panorama-head {
+    align-items: flex-start;
+  }
+
+  .legend {
+    width: 100%;
+    margin-left: 0;
+  }
 }
 </style>
