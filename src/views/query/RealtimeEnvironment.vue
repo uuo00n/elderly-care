@@ -4,6 +4,7 @@ import { ElMessageBox, ElMessage } from 'element-plus'
 import FilterBar from '@/components/common/FilterBar.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import TrendDialog from '@/components/common/TrendDialog.vue'
+import TrackDialog from '@/components/common/TrackDialog.vue'
 import { fetchDicts } from '@/api/dict'
 import { queryApi } from '@/api/query'
 
@@ -13,6 +14,7 @@ const rows = ref([])
 const filters = reactive({ building: 'A', floor: 1, room: 102, name: '张三' })
 const pagination = reactive({ page: 1, size: 15, total: 0, pageSizes: [15, 20, 50, 100] })
 const trend = reactive({ visible: false, row: null })
+const track = reactive({ visible: false, row: null })
 
 const roomOptions = [102, 103, 104].map((value) => ({ value, label: `${value}` }))
 const nameOptions = ['张三', '许江', '许万江', '孙发', '吴德顺'].map((value) => ({ value, label: value }))
@@ -90,12 +92,24 @@ function openTrend(row) {
   trend.visible = true
 }
 
+function openTrack(row) {
+  track.row = row
+  track.visible = true
+}
+
 function fetchTrend(params) {
   return queryApi.trend({
     id: trend.row?.id,
     name: trend.row?.name,
     grain: params.granularity === 'hour' ? '小时' : '天',
     range: params.range,
+  })
+}
+
+function fetchTrack() {
+  return queryApi.track({
+    personId: track.row?.id,
+    name: track.row?.name,
   })
 }
 
@@ -128,8 +142,8 @@ onMounted(async () => {
         <template #bloodPressure="{ row }">
           <el-button link type="primary" @click="openTrend(row)">{{ row.bloodPressure }}</el-button>
         </template>
-        <template #track>
-          <el-button link type="primary">点击查看</el-button>
+        <template #track="{ row }">
+          <el-button link type="primary" @click="openTrack(row)">点击查看</el-button>
         </template>
         <template #actions="{ row }">
           <el-button link type="danger" @click="removeRow(row)">删除</el-button>
@@ -143,6 +157,13 @@ onMounted(async () => {
       metric="血压"
       :fetcher="fetchTrend"
       width="760px"
+    />
+    <TrackDialog
+      v-model="track.visible"
+      :title="`${track.row?.name || ''}行动轨迹`"
+      :person-id="track.row?.id"
+      :fetcher="fetchTrack"
+      width="860px"
     />
   </div>
 </template>

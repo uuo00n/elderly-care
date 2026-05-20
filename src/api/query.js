@@ -13,4 +13,7 @@ export const queryApi = {
   trend(params) {
     return request.get('/api/query/realtime-environment/trend', params)
   },
+  track(params) {
+    return request.get('/api/query/realtime-environment/track', params)
+  },
 }

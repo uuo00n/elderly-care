@@ -1,8 +1,8 @@
 const buildings = ['A', 'B', 'C', 'D']
-const names = ['许江', '许万江', '孙发', '吴德顺']
-const ages = [78, 76, 81, 75]
-const pulse = [60, 80, 76, 60]
-const oxygen = [98, 97, 96, 98]
+const names = ['张三', '许江', '许万江', '孙发', '吴德顺']
+const ages = [82, 78, 76, 81, 75]
+const pulse = [72, 60, 80, 76, 60]
+const oxygen = [98, 98, 97, 96, 98]
 
 const panorama = {
   buildings: buildings.map((value) => ({ value, label: `${value}栋` })),
@@ -12,13 +12,14 @@ const panorama = {
     { value: 'uwb', label: 'UWB' },
     { value: 'radar', label: '毫米波雷达' },
   ],
-  people: [
-    { id: 'elder-1', type: 'elder', name: '许江', x: 25, y: 34 },
-    { id: 'staff-1', type: 'staff', name: '护理员', x: 62, y: 48 },
+  markers: [
+    { id: 'elder-1', type: 'elder', name: '张三', room: '102', status: 'normal', x: 25, y: 34 },
+    { id: 'elder-2', type: 'elder', name: '许江', room: '103', status: 'warning', x: 44, y: 52 },
+    { id: 'staff-1', type: 'staff', name: '护理员', room: '护士站', status: 'normal', x: 62, y: 48 },
   ],
   environments: [
-    { id: 'env-1', status: 'normal', x: 38, y: 58 },
-    { id: 'env-2', status: 'warning', x: 74, y: 32 },
+    { id: 'env-1', label: '温湿度', status: 'normal', x: 38, y: 58 },
+    { id: 'env-2', label: '二氧化碳', status: 'warning', x: 74, y: 32 },
   ],
 }
 
@@ -59,6 +60,19 @@ const trendData = {
   },
 }
 
+const tracks = Object.fromEntries(rows.slice(0, 20).map((row, index) => [
+  row.id,
+  {
+    personId: row.id,
+    personName: row.name,
+    points: Array.from({ length: 12 }, (_, i) => ({
+      x: 20 + ((i * 7 + index * 3) % 58),
+      y: 22 + ((i * 5 + index * 4) % 46),
+      time: `2026-02-03 ${String(8 + Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}:00`,
+    })),
+  },
+]))
+
 function match(row, params) {
   if (params.building && row.building !== params.building) return false
   if (params.floor && Number(row.floor) !== Number(params.floor)) return false
@@ -71,10 +85,17 @@ export function register(registerMocks) {
   registerMocks('GET', {
     '/api/query/panorama': async ({ params }) => ({
       ...panorama,
+      markers: panorama.markers.filter((item) => {
+        if (params.source === 'radar' && item.type === 'staff') return false
+        if (params.keyword && !item.name.includes(params.keyword) && !String(item.room).includes(params.keyword)) return false
+        return true
+      }),
+      environments: panorama.environments.filter((item) => !params.keyword || item.label.includes(params.keyword)),
       current: {
         building: params.building || 'A',
         floor: Number(params.floor || 1),
         source: params.source || 'bluetooth-aoa',
+        keyword: params.keyword || '',
       },
     }),
     '/api/query/realtime-environment/list': async ({ params }) => {
@@ -90,6 +111,19 @@ export function register(registerMocks) {
       grain: params.grain || '小时',
       range: params.range || ['2026-02-03 00:00:00', '2026-02-03 00:00:00'],
     }),
+    '/api/query/realtime-environment/track': async ({ params }) => (
+      tracks[params.personId] || {
+        personId: params.personId,
+        personName: params.name || '张三',
+        points: [
+          { x: 24, y: 30, time: '2026-02-03 08:00:00' },
+          { x: 32, y: 34, time: '2026-02-03 08:20:00' },
+          { x: 41, y: 39, time: '2026-02-03 08:40:00' },
+          { x: 53, y: 43, time: '2026-02-03 09:00:00' },
+          { x: 61, y: 48, time: '2026-02-03 09:20:00' },
+        ],
+      }
+    ),
   })
 
   registerMocks('DELETE', {

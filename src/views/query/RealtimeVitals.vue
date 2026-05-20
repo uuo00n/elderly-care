@@ -4,11 +4,14 @@ import { fetchDicts } from '@/api/dict'
 import { queryApi } from '@/api/query'
 
 const loading = ref(false)
-const data = ref({ buildings: [], floors: [], sources: [], current: {} })
+const data = ref({ buildings: [], floors: [], sources: [], current: {}, markers: [], environments: [] })
 const dicts = ref({ building: [], floor: [], source: [] })
-const filters = reactive({ building: 'A', floor: 1, source: 'bluetooth-aoa' })
+const defaults = { building: 'A', floor: 1, source: 'bluetooth-aoa', keyword: '' }
+const filters = reactive({ ...defaults })
 
 const title = computed(() => `${filters.building}1栋 - ${filters.floor} 楼  全景视图`)
+const markers = computed(() => [...(data.value.markers || []), ...(data.value.environments || []).map((item) => ({ ...item, type: 'environment' }))])
+const hasMarkers = computed(() => markers.value.length > 0)
 
 async function loadDicts() {
   const res = await fetchDicts(['building', 'floor'])
@@ -33,9 +36,12 @@ async function load() {
 }
 
 function setDefault() {
-  filters.building = 'A'
-  filters.floor = 1
-  filters.source = 'bluetooth-aoa'
+  Object.assign(filters, defaults)
+  load()
+}
+
+function reset() {
+  Object.assign(filters, defaults)
   load()
 }
 
@@ -67,7 +73,12 @@ onMounted(async () => {
             <option v-for="item in dicts.source" :key="item.value" :value="item.value">{{ item.label }}</option>
           </select>
         </label>
+        <label>
+          <span>关键字</span>
+          <input v-model.trim="filters.keyword" placeholder="姓名/房间/指标" @keyup.enter="load" />
+        </label>
         <button class="primary-btn" @click="load">查询</button>
+        <button class="plain-btn" @click="reset">重置</button>
         <button class="plain-btn wide" @click="setDefault">设为默认</button>
       </div>
 
@@ -81,8 +92,26 @@ onMounted(async () => {
         </div>
       </div>
 
-      <div class="panorama-box">
-        <span>全景图</span>
+      <div class="panorama-box" :class="{ empty: !hasMarkers }">
+        <template v-if="hasMarkers">
+          <div class="floor-shell">
+            <div class="room-grid">
+              <div v-for="room in 10" :key="room" class="room-cell">{{ 100 + room }}</div>
+            </div>
+            <button
+              v-for="item in markers"
+              :key="item.id"
+              class="map-marker"
+              :class="[item.type, item.status]"
+              :style="{ left: `${item.x}%`, top: `${item.y}%` }"
+              :title="item.name || item.label"
+            >
+              <span class="marker-dot"></span>
+              <span class="marker-label">{{ item.name || item.label }}</span>
+            </button>
+          </div>
+        </template>
+        <el-empty v-else description="暂无全景定位数据" />
       </div>
     </section>
   </div>
@@ -105,7 +134,7 @@ onMounted(async () => {
   column-gap: 10px;
 }
 .panorama-filter {
-  grid-template-columns: 238px 1fr 238px 1fr 266px 54px 80px 1fr;
+  grid-template-columns: 238px 1fr 238px 1fr 266px 1fr 260px 54px 60px 80px;
 }
 label {
   display: flex;
@@ -127,6 +156,17 @@ select {
   color: #364560;
   background: #fff;
   outline: none;
+}
+input {
+  width: 200px;
+  height: 32px;
+  border: 1px solid #d9dee8;
+  border-radius: 2px;
+  padding: 0 10px;
+  color: #364560;
+  background: #fff;
+  outline: none;
+  box-sizing: border-box;
 }
 .primary-btn,
 .plain-btn {
@@ -185,15 +225,98 @@ h2 {
 .dot.normal { background: #00bc8b; }
 .dot.warning { background: #fc7d28; }
 .panorama-box {
+  position: relative;
   height: calc(100vh - var(--h-header) - var(--h-tabs) - 205px);
   min-height: 520px;
   margin-top: 16px;
-  background: #f2f3f5;
+  background:
+    linear-gradient(90deg, rgba(217, 222, 232, 0.6) 1px, transparent 1px) 0 0 / 72px 72px,
+    linear-gradient(rgba(217, 222, 232, 0.6) 1px, transparent 1px) 0 0 / 72px 72px,
+    #f2f3f5;
   display: flex;
   align-items: center;
   justify-content: center;
   color: #364560;
   font-size: 16px;
   font-weight: 600;
+  overflow: hidden;
+}
+.panorama-box.empty {
+  background: #f2f3f5;
+}
+.floor-shell {
+  position: relative;
+  width: calc(100% - 56px);
+  height: calc(100% - 48px);
+  border: 2px solid #ccd3df;
+  background: rgba(255, 255, 255, 0.7);
+}
+.room-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  grid-template-rows: repeat(2, 1fr);
+  height: 100%;
+}
+.room-cell {
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-start;
+  border-right: 1px solid #d9dee8;
+  border-bottom: 1px solid #d9dee8;
+  padding: 12px;
+  color: #9aa5b5;
+  font-size: 13px;
+  font-weight: 500;
+}
+.room-cell:nth-child(5n) {
+  border-right: 0;
+}
+.room-cell:nth-child(n + 6) {
+  border-bottom: 0;
+}
+.map-marker {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 74px;
+  height: 28px;
+  transform: translate(-50%, -50%);
+  border: 0;
+  border-radius: 14px;
+  padding: 0 9px;
+  color: #364560;
+  background: #fff;
+  box-shadow: 0 4px 12px rgba(37, 52, 75, 0.16);
+  cursor: default;
+}
+.marker-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+.marker-label {
+  max-width: 84px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 500;
+}
+.map-marker.elder .marker-dot {
+  border: 1px solid #00bc8b;
+  background: linear-gradient(#fff, #e9f8f4);
+}
+.map-marker.staff .marker-dot {
+  border: 1px solid #2f54eb;
+  background: #edf2ff;
+}
+.map-marker.environment.normal .marker-dot {
+  background: #00bc8b;
+}
+.map-marker.environment.warning .marker-dot,
+.map-marker.warning .marker-dot {
+  background: #fc7d28;
 }
 </style>
