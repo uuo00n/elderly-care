@@ -15,12 +15,20 @@ const props = defineProps({
   border: { type: Boolean, default: false },
   stripe: { type: Boolean, default: true },
   tableHeight: { type: [Number, String], default: null },
+  maxHeight: { type: [Number, String], default: null },
+  fit: { type: Boolean, default: true },
+  scrollbarAlwaysOn: { type: Boolean, default: true },
+  actionsFixed: { type: [Boolean, String], default: 'right' },
 })
 
 const emit = defineEmits(['page-change', 'sort', 'selection-change', 'row-click'])
 
 const pageSizes = computed(() => props.pagination?.pageSizes || [10, 20, 50, 100])
 const actionsWidth = computed(() => props.actionsWidth || 180)
+const normalizedColumns = computed(() => props.columns.map((c) => ({
+  ...c,
+  showOverflowTooltip: c.showOverflowTooltip ?? c.tooltip !== false,
+})))
 
 function onSizeChange(size) {
   emit('page-change', { page: 1, size })
@@ -47,6 +55,9 @@ function onRowClick(row, col, evt) {
       :stripe="stripe"
       :border="border"
       :height="tableHeight"
+      :max-height="maxHeight"
+      :fit="fit"
+      :scrollbar-always-on="scrollbarAlwaysOn"
       style="width: 100%"
       :empty-text="emptyText"
       @sort-change="onSortChange"
@@ -56,7 +67,7 @@ function onRowClick(row, col, evt) {
       <el-table-column v-if="selectable" type="selection" width="44" align="center" />
       <el-table-column v-if="showIndex" type="index" label="序号" width="64" align="center" />
       <el-table-column
-        v-for="c in columns"
+        v-for="c in normalizedColumns"
         :key="c.prop || c.label"
         :prop="c.prop"
         :label="c.label"
@@ -66,14 +77,14 @@ function onRowClick(row, col, evt) {
         :header-align="c.headerAlign || c.align || 'left'"
         :fixed="c.fixed"
         :sortable="c.sortable"
-        :show-overflow-tooltip="c.tooltip !== false"
+        :show-overflow-tooltip="c.showOverflowTooltip"
       >
         <template v-if="c.slot || c.formatter" #default="scope">
           <slot v-if="c.slot" :name="c.slot" v-bind="scope" />
           <template v-else>{{ c.formatter(scope.row[c.prop], scope.row) }}</template>
         </template>
       </el-table-column>
-      <el-table-column v-if="$slots.actions" :label="actionLabel" :width="actionsWidth" align="center" fixed="right">
+      <el-table-column v-if="$slots.actions" :label="actionLabel" :width="actionsWidth" align="center" :fixed="actionsFixed">
         <template #default="scope">
           <slot name="actions" v-bind="scope" />
         </template>
@@ -97,6 +108,8 @@ function onRowClick(row, col, evt) {
 
 <style lang="scss" scoped>
 .data-table {
+  min-width: 0;
+  overflow: hidden;
   background: var(--c-panel-bg);
   border-radius: var(--radius-sm);
   padding: 0 0 8px;
@@ -117,6 +130,12 @@ function onRowClick(row, col, evt) {
   :deep(.el-table__empty-block) {
     min-height: 220px;
   }
+
+  :deep(.el-table__header-wrapper),
+  :deep(.el-table__body-wrapper),
+  :deep(.el-scrollbar) {
+    overflow: hidden;
+  }
 }
 .pagination-wrap {
   min-height: var(--h-pagination);
@@ -124,5 +143,10 @@ function onRowClick(row, col, evt) {
   display: flex;
   justify-content: flex-end;
   align-items: center;
+  overflow-x: auto;
+
+  :deep(.el-pagination) {
+    min-width: max-content;
+  }
 }
 </style>

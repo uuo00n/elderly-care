@@ -11,6 +11,7 @@ const props = defineProps({
   resetText: { type: String, default: '重置' },
   showReset: { type: Boolean, default: true },
   showSearch: { type: Boolean, default: true },
+  surface: { type: String, default: 'plain' },
 })
 const emit = defineEmits(['update:modelValue', 'search', 'reset'])
 
@@ -35,16 +36,31 @@ function onReset() {
   emit('reset', { ...form })
 }
 
-const colWidth = computed(() => (props.inline ? 'auto' : '100%'))
+const defaultFieldWidth = computed(() => (props.inline ? null : '100%'))
 
-function fieldWidth(field, fallback) {
-  return typeof field.width === 'number' ? `${field.width}px` : field.width || fallback
+function sizeValue(value) {
+  return typeof value === 'number' ? `${value}px` : value
+}
+
+function controlWidth(field, fallback) {
+  return sizeValue(field.width) || fallback
+}
+
+function controlStyle(field, fallback) {
+  return {
+    width: controlWidth(field, fallback),
+    minWidth: sizeValue(field.minWidth),
+  }
+}
+
+function fieldWidth(field) {
+  return sizeValue(field.fieldWidth) || defaultFieldWidth.value
 }
 </script>
 
 <template>
-  <div class="filter-bar" :class="{ inline }">
-    <div v-for="f in fields" :key="f.prop" class="field" :style="{ width: fieldWidth(f, colWidth) }">
+  <div class="filter-bar" :class="[surface, { inline }]">
+    <div v-for="f in fields" :key="f.prop" class="field" :style="{ width: fieldWidth(f) }">
       <label v-if="f.label" class="label">{{ f.label }}</label>
       <slot :name="`field-${f.prop}`" :form="form" :field="f">
       <template v-if="f.type === 'select'">
@@ -55,7 +71,7 @@ function fieldWidth(field, fallback) {
           :filterable="f.filterable"
           clearable
           :multiple="f.multiple"
-          :style="{ width: fieldWidth(f, '160px') }"
+          :style="controlStyle(f, '160px')"
         >
           <el-option
             v-for="o in f.options || []"
@@ -74,7 +90,7 @@ function fieldWidth(field, fallback) {
           :disabled="f.disabled"
           :filterable="f.filterable"
           clearable
-          :style="{ width: fieldWidth(f, '220px') }"
+          :style="controlStyle(f, '220px')"
         />
       </template>
       <template v-else-if="f.type === 'date'">
@@ -84,7 +100,7 @@ function fieldWidth(field, fallback) {
           :placeholder="f.placeholder || '选择日期'"
           :value-format="f.valueFormat || 'YYYY-MM-DD'"
           :disabled="f.disabled"
-          :style="{ width: fieldWidth(f, '180px') }"
+          :style="controlStyle(f, '180px')"
         />
       </template>
       <template v-else-if="f.type === 'number'">
@@ -95,7 +111,7 @@ function fieldWidth(field, fallback) {
           :step="f.step || 1"
           :placeholder="f.placeholder"
           :disabled="f.disabled"
-          :style="{ width: fieldWidth(f, '160px') }"
+          :style="controlStyle(f, '160px')"
         />
       </template>
       <template v-else-if="f.type === 'daterange'">
@@ -107,7 +123,7 @@ function fieldWidth(field, fallback) {
           :end-placeholder="f.endPlaceholder || '结束日期'"
           :value-format="f.valueFormat || 'YYYY-MM-DD'"
           :disabled="f.disabled"
-          :style="{ width: fieldWidth(f, '260px') }"
+          :style="controlStyle(f, '260px')"
         />
       </template>
       <template v-else>
@@ -116,7 +132,7 @@ function fieldWidth(field, fallback) {
           :placeholder="f.placeholder || `请输入${f.label || ''}`"
           :disabled="f.disabled"
           clearable
-          :style="{ width: fieldWidth(f, '200px') }"
+          :style="controlStyle(f, '200px')"
           @keyup.enter="onSearch"
         />
       </template>
@@ -127,6 +143,9 @@ function fieldWidth(field, fallback) {
       <slot name="prepend-actions" :form="form" />
       <el-button v-if="showSearch" type="primary" :icon="Search" :loading="loading" @click="onSearch">{{ searchText }}</el-button>
       <el-button v-if="showReset" :icon="Refresh" @click="onReset">{{ resetText }}</el-button>
+    </div>
+
+    <div v-if="$slots.extra" class="extra-actions">
       <slot name="extra" :form="form" />
     </div>
   </div>
@@ -136,33 +155,103 @@ function fieldWidth(field, fallback) {
 .filter-bar {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px 16px;
-  padding: 16px 20px;
+  gap: 12px 20px;
+  padding: 0;
   background: var(--c-panel-bg);
   border-radius: var(--radius-sm);
   align-items: flex-end;
-  border: 1px solid var(--c-border-soft);
-  box-shadow: var(--shadow-card);
+  border: 0;
+  box-shadow: none;
   &.inline { align-items: center; }
+  &.boxed {
+    padding: 16px 20px;
+    border: 1px solid var(--c-border-soft);
+    box-shadow: var(--shadow-card);
+  }
 }
 .field {
   display: flex;
   align-items: center;
-  gap: 8px;
-  .label { font-size: 14px; color: var(--c-text-regular); white-space: nowrap; }
+  flex: 0 1 auto;
+  gap: 10px;
+  min-width: 0;
+  min-height: var(--h-control);
+
+  .label {
+    flex: 0 0 auto;
+    min-width: max-content;
+    color: #364560;
+    font-size: 14px;
+    line-height: var(--h-control);
+    white-space: nowrap;
+    word-break: keep-all;
+  }
+
+  :deep(.el-input),
+  :deep(.el-select),
+  :deep(.el-cascader),
+  :deep(.el-date-editor),
+  :deep(.el-input-number) {
+    max-width: 100%;
+    min-width: 0;
+  }
+
   :deep(.el-input__wrapper),
   :deep(.el-select__wrapper),
-  :deep(.el-input-number) {
+  :deep(.el-input-number),
+  :deep(.el-date-editor.el-input__wrapper),
+  :deep(.el-date-editor .el-input__wrapper) {
     min-height: var(--h-control);
     height: var(--h-control);
-    border-radius: 2px;
+    border-radius: var(--radius-control);
+    box-shadow: 0 0 0 1px #dcdfe6 inset;
+  }
+
+  :deep(.el-input__inner),
+  :deep(.el-select__placeholder) {
+    color: var(--c-text-secondary);
+    font-size: 14px;
+  }
+
+  :deep(.el-input__inner::placeholder) {
+    color: #c9cdd4;
+  }
+
+  :deep(.el-select__wrapper),
+  :deep(.el-select__selection),
+  :deep(.el-select__selected-item) {
+    min-width: 0;
+  }
+
+  :deep(.el-select__selected-item) {
+    overflow: hidden;
+  }
+
+  :deep(.el-select__selected-item span),
+  :deep(.el-select__placeholder span) {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 }
 .actions {
   display: flex;
   gap: 8px;
-  margin-left: auto;
   align-items: center;
+  flex-wrap: wrap;
+  margin-left: auto;
+
+  > :deep(.el-button) {
+    min-width: 72px;
+    height: var(--h-control);
+  }
+}
+.extra-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: flex-end;
   flex-wrap: wrap;
 }
 </style>

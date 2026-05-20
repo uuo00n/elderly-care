@@ -128,7 +128,7 @@ onBeforeUnmount(() => document.removeEventListener('click', closeCtx))
   font-size: 12px;
   color: #364560;
   background: #f2f3f5;
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   cursor: pointer;
   white-space: nowrap;
   transition: background 0.15s, color 0.15s;

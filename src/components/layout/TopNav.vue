@@ -80,6 +80,7 @@ async function handleLogout() {
 .brand {
   display: flex; align-items: center; gap: 10px;
   min-width: 281px;
+  flex-shrink: 0;
   .logo { width: 28px; height: 28px; }
   .name {
     font-size: 24px; font-weight: 600; color: #fff; letter-spacing: 0.5px;
@@ -87,14 +88,23 @@ async function handleLogout() {
 }
 .primary {
   flex: 1;
+  min-width: 0;
   display: flex;
   justify-content: flex-start;
   gap: 0;
   height: 100%;
   margin-left: 32px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 .item {
   height: 100%;
+  flex: 0 0 140px;
   min-width: 140px;
   padding: 0 16px;
   background: transparent;
@@ -111,7 +121,7 @@ async function handleLogout() {
     font-weight: 500;
   }
 }
-.right { display: flex; align-items: center; gap: 16px; }
+.right { display: flex; align-items: center; flex-shrink: 0; gap: 16px; }
 .bell-wrap {
   position: relative; display: flex; align-items: center; cursor: pointer;
   color: #fff;

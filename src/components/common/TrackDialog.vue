@@ -1,5 +1,6 @@
 <script setup>
 import { ref, watch, onBeforeUnmount } from 'vue'
+import { Refresh, VideoPause, VideoPlay } from '@element-plus/icons-vue'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -124,9 +125,9 @@ onBeforeUnmount(() => { stop(); destroyMap() })
     destroy-on-close
   >
     <div class="controls">
-      <el-button v-if="!playing" type="primary" :disabled="!points.length" @click="play">播放</el-button>
-      <el-button v-else @click="stop">暂停</el-button>
-      <el-button :disabled="!points.length" @click="reset">重置</el-button>
+      <el-button v-if="!playing" type="primary" :icon="VideoPlay" :disabled="!points.length" @click="play">播放</el-button>
+      <el-button v-else :icon="VideoPause" @click="stop">暂停</el-button>
+      <el-button :icon="Refresh" :disabled="!points.length" @click="reset">重置</el-button>
       <span class="lbl">速度</span>
       <el-slider v-model="speed" :min="0.5" :max="4" :step="0.5" style="width: 160px" />
       <span class="idx">{{ currentIdx + 1 }} / {{ points.length }}</span>
@@ -139,7 +140,7 @@ onBeforeUnmount(() => { stop(); destroyMap() })
 </template>
 
 <style lang="scss" scoped>
-.controls { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; .lbl { font-size: 13px; color: #364560; } .idx { color: #677280; font-size: 12px; } }
+.controls { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; .lbl { font-size: 13px; color: #364560; white-space: nowrap; word-break: keep-all; } .idx { color: #677280; font-size: 12px; } }
 .map-wrap { position: relative; height: 420px; }
 .map { width: 100%; height: 420px; background: #f5f7fa; border-radius: 4px; }
 .empty {

@@ -5,6 +5,7 @@ import { use } from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
 import { LineChart } from 'echarts/charts'
 import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
+import { Search } from '@element-plus/icons-vue'
 
 use([CanvasRenderer, LineChart, GridComponent, LegendComponent, TooltipComponent])
 
@@ -134,7 +135,7 @@ async function load() {
           <el-option label="小时" value="hour" />
           <el-option label="天" value="day" />
         </el-select>
-        <el-button type="primary" @click="load">查询</el-button>
+        <el-button type="primary" :icon="Search" @click="load">查询</el-button>
       </div>
       <div class="summary">
         <span>最小：<b>{{ summary.min }}</b></span>
@@ -156,7 +157,7 @@ async function load() {
 
 <style lang="scss" scoped>
 .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
-.filters { display: flex; align-items: center; gap: 8px; .lbl { font-size: 13px; color: #364560; } }
+.filters { display: flex; align-items: center; gap: 8px; .lbl { font-size: 13px; color: #364560; white-space: nowrap; word-break: keep-all; } }
 .summary { display: flex; gap: 16px; font-size: 13px; color: #677280; b { color: #2f54eb; margin-left: 4px; } }
 .chart { width: 100%; height: 360px; }
 .empty { height: 360px; }

@@ -1,5 +1,6 @@
 <script setup>
 import { ref, reactive, watch } from 'vue'
+import { Close, Select } from '@element-plus/icons-vue'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -151,8 +152,8 @@ function onCancel() {
     </el-form>
 
     <template #footer>
-      <el-button @click="onCancel">{{ cancelText }}</el-button>
-      <el-button v-if="!readonly" type="primary" :loading="loading" @click="onConfirm">{{ submitText }}</el-button>
+      <el-button :icon="Close" @click="onCancel">{{ cancelText }}</el-button>
+      <el-button v-if="!readonly" type="primary" :icon="Select" :loading="loading" @click="onConfirm">{{ submitText }}</el-button>
     </template>
   </el-dialog>
 </template>
