@@ -85,6 +85,7 @@ onMounted(load)
     <FilterBar
       :fields="filterFields"
       :model-value="filters"
+      surface="boxed"
       @update:model-value="(v) => Object.assign(filters, v)"
       @search="search"
       @reset="reset"

@@ -1,7 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Refresh, Select } from '@element-plus/icons-vue'
+import { Close, Refresh, Select } from '@element-plus/icons-vue'
 import { settingPermissionApi, settingRoleApi } from '@/api/settings'
 
 const loading = ref(false)
@@ -161,23 +161,41 @@ onMounted(load)
         </div>
       </div>
 
-      <el-tree :data="permissions" :props="defaultProps" node-key="id" default-expand-all>
-        <template #default="{ node, data }">
-          <div class="permission-node">
-            <div class="node-main">
-              <span class="node-title">{{ node.label }}</span>
-              <el-tag v-if="data.children?.length" size="small" effect="light">模块</el-tag>
-              <el-tag v-else size="small" effect="light" type="info">操作</el-tag>
+      <el-table
+        :data="permissions"
+        row-key="id"
+        default-expand-all
+        stripe
+        class="permission-table"
+        :tree-props="{ children: 'children' }"
+      >
+        <el-table-column prop="label" label="权限名称" min-width="320" show-overflow-tooltip />
+        <el-table-column label="类型" width="140" align="center">
+          <template #default="{ row }">
+            <el-tag v-if="row.children?.length" size="small" effect="light">模块</el-tag>
+            <el-tag v-else size="small" effect="light" type="info">操作</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="状态" width="120" align="center">
+          <template #default="{ row }">
+            <el-tag :type="row.enabled ? 'success' : 'info'" effect="light" size="small">
+              {{ row.enabled ? '已启用' : '已停用' }}
+            </el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="220" align="center" fixed="right">
+          <template #default="{ row }">
+            <div class="permission-actions">
+              <span class="switch-label disabled">停用</span>
+              <el-switch
+                v-model="row.enabled"
+                @change="(value) => onNodeSwitch(row, value)"
+              />
+              <span class="switch-label enabled">启用</span>
             </div>
-            <el-switch
-              v-model="data.enabled"
-              active-text="启用"
-              inactive-text="停用"
-              @change="(value) => onNodeSwitch(data, value)"
-            />
-          </div>
-        </template>
-      </el-tree>
+          </template>
+        </el-table-column>
+      </el-table>
     </section>
 
     <el-drawer v-model="roleVisible" :title="'角色权限配置'" size="520px" destroy-on-close>
@@ -192,8 +210,8 @@ onMounted(load)
         />
       </div>
       <template #footer>
-        <el-button @click="roleVisible = false">取消</el-button>
-        <el-button type="primary" :loading="roleSaving" @click="saveRolePermission">保存</el-button>
+        <el-button :icon="Close" @click="roleVisible = false">取消</el-button>
+        <el-button type="primary" :icon="Select" :loading="roleSaving" @click="saveRolePermission">保存</el-button>
       </template>
     </el-drawer>
   </div>
@@ -212,7 +230,7 @@ onMounted(load)
 .summary-panel,
 .permission-panel {
   background: var(--c-bg-elevated);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-lg);
 }
 
 .summary-panel {
@@ -237,6 +255,7 @@ onMounted(load)
 
 .role-panel {
   gap: 12px;
+  flex-wrap: wrap;
 }
 
 .role-head {
@@ -270,6 +289,7 @@ onMounted(load)
 
 .permission-panel {
   padding: 0 20px 16px;
+  overflow: hidden;
 }
 
 .panel-head {
@@ -286,25 +306,72 @@ onMounted(load)
 .head-actions {
   display: flex;
   gap: 8px;
+  margin-left: auto;
+  justify-content: flex-end;
+  flex-wrap: wrap;
 }
 
-.permission-node {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.permission-table {
   width: 100%;
-  min-height: 42px;
-  padding-right: 16px;
+  min-width: 0;
+  border: 1px solid var(--c-border-soft);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+
+  :deep(.el-table__header th) {
+    height: var(--h-table-row);
+    background: var(--c-table-header);
+    color: var(--c-text);
+    font-weight: 600;
+  }
+
+  :deep(.el-table__row) {
+    height: var(--h-table-row);
+  }
+
+  :deep(.el-table .el-table__cell) {
+    border-bottom: none;
+  }
+
+  :deep(.el-table th.el-table__cell .cell),
+  :deep(.el-table td.el-table__cell .cell) {
+    padding: 0 20px;
+    line-height: var(--h-table-row);
+  }
+
+  :deep(.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell) {
+    background: var(--c-table-stripe);
+  }
+
+  :deep(.el-table__inner-wrapper::before) {
+    height: 0;
+  }
+
+  :deep(.el-table__header-wrapper),
+  :deep(.el-table__body-wrapper),
+  :deep(.el-scrollbar) {
+    overflow: hidden;
+  }
 }
 
-.node-main {
-  display: flex;
+.permission-actions {
+  display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 8px;
+  min-width: 160px;
 }
 
-.node-title {
-  min-width: 140px;
-  color: var(--c-text);
+.switch-label {
+  font-size: 14px;
+  font-weight: 600;
+
+  &.disabled {
+    color: var(--c-text);
+  }
+
+  &.enabled {
+    color: var(--brand-primary);
+  }
 }
 </style>

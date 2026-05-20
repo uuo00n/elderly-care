@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Delete, Download, Key, Plus } from '@element-plus/icons-vue'
+import { Delete, Download, Plus } from '@element-plus/icons-vue'
 import FilterBar from '@/components/common/FilterBar.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import FormDialog from '@/components/common/FormDialog.vue'
@@ -114,6 +114,7 @@ onMounted(async () => {
     <FilterBar
       :fields="filterFields"
       :model-value="filters"
+      surface="boxed"
       @update:model-value="(v) => Object.assign(filters, v)"
       @search="page.search"
       @reset="page.reset"
@@ -147,7 +148,7 @@ onMounted(async () => {
       </template>
       <template #actions="{ row }">
         <el-button type="primary" link size="small" @click="page.openEdit(row)">编辑</el-button>
-        <el-button type="primary" link size="small" :icon="Key" @click="resetPassword(row)">重置</el-button>
+        <el-button type="primary" link size="small" @click="resetPassword(row)">重置</el-button>
         <el-button type="danger" link size="small" @click="onRemove(row)">删除</el-button>
       </template>
     </DataTable>
@@ -178,10 +179,12 @@ onMounted(async () => {
 
 .toolbar {
   display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 12px 20px;
   background: var(--c-bg-elevated);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-lg);
 }
 
 .role-tag {

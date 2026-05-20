@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
-import { Download, Plus, Setting } from '@element-plus/icons-vue'
+import { Close, Download, Plus, Select } from '@element-plus/icons-vue'
 import FilterBar from '@/components/common/FilterBar.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import FormDialog from '@/components/common/FormDialog.vue'
@@ -152,6 +152,7 @@ onMounted(page.load)
     <FilterBar
       :fields="filterFields"
       :model-value="filters"
+      surface="boxed"
       @update:model-value="(v) => Object.assign(filters, v)"
       @search="page.search"
       @reset="page.reset"
@@ -177,7 +178,7 @@ onMounted(page.load)
       </template>
       <template #actions="{ row }">
         <el-button type="primary" link size="small" @click="page.openEdit(row)">编辑</el-button>
-        <el-button type="primary" link size="small" :icon="Setting" @click="openPermissions(row)">权限</el-button>
+        <el-button type="primary" link size="small" @click="openPermissions(row)">权限</el-button>
         <el-button type="danger" link size="small" @click="page.remove(row, row.name)">删除</el-button>
       </template>
     </DataTable>
@@ -216,8 +217,8 @@ onMounted(page.load)
       </div>
 
       <template #footer>
-        <el-button @click="permissionVisible = false">取消</el-button>
-        <el-button type="primary" :loading="permissionSaving" @click="savePermissions">保存权限</el-button>
+        <el-button :icon="Close" @click="permissionVisible = false">取消</el-button>
+        <el-button type="primary" :icon="Select" :loading="permissionSaving" @click="savePermissions">保存权限</el-button>
       </template>
     </el-drawer>
   </div>
@@ -235,10 +236,12 @@ onMounted(page.load)
 
 .toolbar {
   display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 12px 20px;
   background: var(--c-bg-elevated);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-lg);
 }
 
 .permission-drawer {

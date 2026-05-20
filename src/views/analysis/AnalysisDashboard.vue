@@ -149,6 +149,7 @@ watch(() => props.type, () => {
     <FilterBar
       :model-value="filters"
       :fields="filterFields"
+      surface="boxed"
       @update:model-value="(v) => Object.assign(filters, v)"
       @search="search"
       @reset="reset"
