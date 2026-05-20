@@ -1,6 +1,12 @@
 <script setup>
-import { ref, reactive, watch, shallowRef, onBeforeUnmount } from 'vue'
-import * as echarts from 'echarts'
+import { computed, nextTick, reactive, ref, watch } from 'vue'
+import VChart from 'vue-echarts'
+import { use } from 'echarts/core'
+import { CanvasRenderer } from 'echarts/renderers'
+import { LineChart } from 'echarts/charts'
+import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
+
+use([CanvasRenderer, LineChart, GridComponent, LegendComponent, TooltipComponent])
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -15,30 +21,74 @@ const emit = defineEmits(['update:modelValue'])
 const visible = ref(props.modelValue)
 const loading = ref(false)
 const chartRef = ref(null)
-const chartInst = shallowRef(null)
-
-const filters = reactive({
-  range: props.defaultRange,
-  granularity: 'day',
-})
-
+const filters = reactive({ range: props.defaultRange, granularity: 'day' })
+const seriesData = ref({ labels: [], series: [] })
 const summary = ref({ min: '-', max: '-', avg: '-' })
 
+const autoresize = { throttle: 100 }
+const hasData = computed(() => seriesData.value.series.some((item) => item.data?.length))
+const chartOption = computed(() => ({
+  color: ['#2f54eb', '#1ec997'],
+  tooltip: { trigger: 'axis' },
+  legend: { top: 0, right: 8, textStyle: { color: '#677280' } },
+  grid: { left: 40, right: 20, top: 42, bottom: 36 },
+  xAxis: {
+    type: 'category',
+    data: seriesData.value.labels,
+    boundaryGap: false,
+    axisTick: { show: false },
+    axisLine: { lineStyle: { color: '#d9dee8' } },
+  },
+  yAxis: {
+    type: 'value',
+    splitLine: { lineStyle: { color: '#eef1f5' } },
+  },
+  series: seriesData.value.series.map((item) => ({
+    name: item.name,
+    type: 'line',
+    smooth: true,
+    data: item.data,
+    areaStyle: item.area ? { opacity: 0.08 } : undefined,
+  })),
+}))
+
 watch(() => props.modelValue, (v) => { visible.value = v })
-watch(visible, (v) => {
+watch(visible, async (v) => {
   emit('update:modelValue', v)
   if (v) {
-    setTimeout(() => { initChart(); load() }, 50)
-  } else {
-    chartInst.value?.dispose()
-    chartInst.value = null
+    await nextTick()
+    await load()
+    await nextTick()
+    chartRef.value?.resize()
   }
 })
 
-function initChart() {
-  if (!chartRef.value) return
-  if (chartInst.value) return
-  chartInst.value = echarts.init(chartRef.value)
+function normalizeTrend(res) {
+  const labels = res?.labels || res?.xs || []
+  if (Array.isArray(res?.series)) return { labels, series: res.series }
+  if (Array.isArray(res?.ys)) return { labels, series: [{ name: props.metric || '趋势', data: res.ys, area: true }] }
+  const systolic = res?.systolic || []
+  const diastolic = res?.diastolic || []
+  return {
+    labels,
+    series: [
+      { name: '收缩压', data: systolic },
+      { name: '舒张压', data: diastolic },
+    ].filter((item) => item.data.length),
+  }
+}
+
+function updateSummary(series) {
+  const values = series.flatMap((item) => item.data || []).filter((v) => Number.isFinite(Number(v))).map(Number)
+  if (!values.length) {
+    summary.value = { min: '-', max: '-', avg: '-' }
+    return
+  }
+  summary.value = {
+    min: Math.min(...values),
+    max: Math.max(...values),
+    avg: (values.reduce((a, b) => a + b, 0) / values.length).toFixed(1),
+  }
 }
 
 async function load() {
@@ -46,39 +96,13 @@ async function load() {
   loading.value = true
   try {
     const res = await props.fetcher({ metric: props.metric, ...filters })
-    const xs = res?.xs || []
-    const ys = res?.ys || []
-    if (chartInst.value) {
-      chartInst.value.setOption({
-        tooltip: { trigger: 'axis' },
-        grid: { left: 40, right: 20, top: 30, bottom: 40 },
-        xAxis: { type: 'category', data: xs, boundaryGap: false },
-        yAxis: { type: 'value' },
-        series: [{
-          name: props.metric,
-          type: 'line',
-          smooth: true,
-          data: ys,
-          itemStyle: { color: '#2f54eb' },
-          areaStyle: { color: 'rgba(47,84,235,0.1)' },
-        }],
-      })
-    }
-    if (ys.length) {
-      summary.value = {
-        min: Math.min(...ys),
-        max: Math.max(...ys),
-        avg: (ys.reduce((a, b) => a + b, 0) / ys.length).toFixed(1),
-      }
-    } else {
-      summary.value = { min: '-', max: '-', avg: '-' }
-    }
+    const normalized = normalizeTrend(res)
+    seriesData.value = normalized
+    updateSummary(normalized.series)
   } finally {
     loading.value = false
   }
 }
-
-onBeforeUnmount(() => chartInst.value?.dispose())
 </script>
 
 <template>
@@ -111,7 +135,15 @@ onBeforeUnmount(() => chartInst.value?.dispose())
         <span>平均：<b>{{ summary.avg }}</b></span>
       </div>
     </div>
-    <div ref="chartRef" v-loading="loading" class="chart" />
+    <el-empty v-if="!loading && !hasData" class="empty" description="暂无趋势数据" />
+    <VChart
+      v-show="loading || hasData"
+      ref="chartRef"
+      class="chart"
+      :option="chartOption"
+      :loading="loading"
+      :autoresize="autoresize"
+    />
   </el-dialog>
 </template>
 
@@ -120,4 +152,5 @@ onBeforeUnmount(() => chartInst.value?.dispose())
 .filters { display: flex; align-items: center; gap: 8px; .lbl { font-size: 13px; color: #364560; } }
 .summary { display: flex; gap: 16px; font-size: 13px; color: #677280; b { color: #2f54eb; margin-left: 4px; } }
 .chart { width: 100%; height: 360px; }
+.empty { height: 360px; }
 </style>

@@ -37,13 +37,25 @@
   --h-tabs: 40px;
   --w-sidebar: 208px;
   --w-sidebar-collapsed: 64px;
+  --h-control: 32px;
+  --h-table-row: 49px;
+  --h-pagination: 54px;
+  --w-button-sm: 60px;
+  --w-filter-control: 200px;
+  --space-page-x: 20px;
+  --space-page-y: 20px;
 
   /* 圆角 / 阴影 */
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 8px;
+  --radius-dialog: 10px;
+  --c-panel-bg: #ffffff;
+  --c-table-stripe: #f7f8fa;
+  --c-table-header: #ffffff;
   --shadow-card: 0 1px 2px rgba(20, 30, 60, 0.04);
   --shadow-elevated: 0 4px 16px rgba(20, 30, 60, 0.08);
+  --shadow-panel: 0 4px 10px rgba(229, 230, 235, 0.7);
 }
 
 $brand-primary: #2f54eb;

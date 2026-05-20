@@ -81,6 +81,7 @@ function onCancel() {
               v-model="form[f.prop]"
               :type="f.dateType || 'date'"
               :placeholder="f.placeholder || '选择日期'"
+              :value-format="f.valueFormat || 'YYYY-MM-DD'"
               style="width: 100%"
             />
           </template>
@@ -93,6 +94,16 @@ function onCancel() {
               type="textarea"
               :rows="f.rows || 3"
               :placeholder="f.placeholder || `请输入${f.label || ''}`"
+            />
+          </template>
+          <template v-else-if="f.type === 'cascader'">
+            <el-cascader
+              v-model="form[f.prop]"
+              :options="f.options || []"
+              :props="f.cascaderProps || { checkStrictly: true }"
+              :placeholder="f.placeholder || '请选择'"
+              clearable
+              style="width: 100%"
             />
           </template>
           <template v-else-if="f.type === 'number'">
@@ -122,3 +133,31 @@ function onCancel() {
     </template>
   </el-dialog>
 </template>
+
+<style lang="scss" scoped>
+:deep(.el-dialog) {
+  border-radius: var(--radius-dialog);
+}
+
+:deep(.el-dialog__header) {
+  min-height: 49px;
+  padding: 0 20px;
+  margin: 0;
+  border-bottom: 1px solid var(--c-border);
+}
+
+:deep(.el-dialog__title) {
+  color: var(--c-text);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 49px;
+}
+
+:deep(.el-dialog__body) {
+  padding: 16px 20px 0;
+}
+
+:deep(.el-dialog__footer) {
+  padding: 16px 20px 20px;
+}
+</style>

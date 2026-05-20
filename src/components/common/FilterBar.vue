@@ -8,6 +8,7 @@ const props = defineProps({
   inline: { type: Boolean, default: true },
   searchText: { type: String, default: '查询' },
   resetText: { type: String, default: '重置' },
+  showReset: { type: Boolean, default: true },
 })
 const emit = defineEmits(['update:modelValue', 'search', 'reset'])
 
@@ -16,33 +17,42 @@ const form = reactive({ ...props.modelValue })
 watch(() => props.modelValue, (val) => {
   Object.keys(form).forEach((k) => { if (!(k in val)) delete form[k] })
   Object.assign(form, val)
-})
+}, { deep: true })
 
 watch(form, (val) => emit('update:modelValue', { ...val }), { deep: true })
 
 function onSearch() { emit('search', { ...form }) }
 function onReset() {
   props.fields.forEach((f) => {
-    form[f.prop] = f.default ?? (f.type === 'select' ? null : '')
+    if (f.default !== undefined) form[f.prop] = f.default
+    else if (f.type === 'daterange') form[f.prop] = []
+    else if (['select', 'cascader'].includes(f.type)) form[f.prop] = null
+    else form[f.prop] = ''
   })
   emit('update:modelValue', { ...form })
   emit('reset', { ...form })
 }
 
 const colWidth = computed(() => (props.inline ? 'auto' : '100%'))
+
+function fieldWidth(field, fallback) {
+  return typeof field.width === 'number' ? `${field.width}px` : field.width || fallback
+}
 </script>
 
 <template>
   <div class="filter-bar" :class="{ inline }">
-    <div v-for="f in fields" :key="f.prop" class="field" :style="{ width: colWidth }">
+    <div v-for="f in fields" :key="f.prop" class="field" :style="{ width: fieldWidth(f, colWidth) }">
       <label v-if="f.label" class="label">{{ f.label }}</label>
       <template v-if="f.type === 'select'">
         <el-select
           v-model="form[f.prop]"
           :placeholder="f.placeholder || '请选择'"
+          :disabled="f.disabled"
+          :filterable="f.filterable"
           clearable
           :multiple="f.multiple"
-          style="width: 160px"
+          :style="{ width: fieldWidth(f, '160px') }"
         >
           <el-option
             v-for="o in f.options || []"
@@ -58,8 +68,10 @@ const colWidth = computed(() => (props.inline ? 'auto' : '100%'))
           :options="f.options || []"
           :props="f.cascaderProps || { checkStrictly: true }"
           :placeholder="f.placeholder || '请选择'"
+          :disabled="f.disabled"
+          :filterable="f.filterable"
           clearable
-          style="width: 220px"
+          :style="{ width: fieldWidth(f, '220px') }"
         />
       </template>
       <template v-else-if="f.type === 'date'">
@@ -67,7 +79,9 @@ const colWidth = computed(() => (props.inline ? 'auto' : '100%'))
           v-model="form[f.prop]"
           :type="f.dateType || 'date'"
           :placeholder="f.placeholder || '选择日期'"
-          style="width: 180px"
+          :value-format="f.valueFormat || 'YYYY-MM-DD'"
+          :disabled="f.disabled"
+          :style="{ width: fieldWidth(f, '180px') }"
         />
       </template>
       <template v-else-if="f.type === 'daterange'">
@@ -75,17 +89,20 @@ const colWidth = computed(() => (props.inline ? 'auto' : '100%'))
           v-model="form[f.prop]"
           type="daterange"
           range-separator="至"
-          start-placeholder="开始日期"
-          end-placeholder="结束日期"
-          style="width: 260px"
+          :start-placeholder="f.startPlaceholder || '开始日期'"
+          :end-placeholder="f.endPlaceholder || '结束日期'"
+          :value-format="f.valueFormat || 'YYYY-MM-DD'"
+          :disabled="f.disabled"
+          :style="{ width: fieldWidth(f, '260px') }"
         />
       </template>
       <template v-else>
         <el-input
           v-model="form[f.prop]"
           :placeholder="f.placeholder || `请输入${f.label || ''}`"
+          :disabled="f.disabled"
           clearable
-          style="width: 200px"
+          :style="{ width: fieldWidth(f, '200px') }"
           @keyup.enter="onSearch"
         />
       </template>
@@ -93,7 +110,7 @@ const colWidth = computed(() => (props.inline ? 'auto' : '100%'))
 
     <div class="actions">
       <el-button type="primary" :icon="Search" @click="onSearch">{{ searchText }}</el-button>
-      <el-button :icon="Refresh" @click="onReset">{{ resetText }}</el-button>
+      <el-button v-if="showReset" :icon="Refresh" @click="onReset">{{ resetText }}</el-button>
       <slot name="extra" />
     </div>
   </div>
@@ -105,8 +122,8 @@ const colWidth = computed(() => (props.inline ? 'auto' : '100%'))
   flex-wrap: wrap;
   gap: 12px 16px;
   padding: 16px 20px;
-  background: #fff;
-  border-radius: 4px;
+  background: var(--c-panel-bg);
+  border-radius: var(--radius-sm);
   align-items: flex-end;
   &.inline { align-items: center; }
 }
@@ -115,6 +132,12 @@ const colWidth = computed(() => (props.inline ? 'auto' : '100%'))
   align-items: center;
   gap: 8px;
   .label { font-size: 14px; color: #364560; white-space: nowrap; }
+  :deep(.el-input__wrapper),
+  :deep(.el-select__wrapper) {
+    min-height: var(--h-control);
+    height: var(--h-control);
+    border-radius: 2px;
+  }
 }
 .actions { display: flex; gap: 8px; margin-left: auto; }
 </style>

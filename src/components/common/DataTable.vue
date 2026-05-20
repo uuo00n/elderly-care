@@ -57,6 +57,7 @@ function onRowClick(row, col, evt) {
         :width="c.width"
         :min-width="c.minWidth"
         :align="c.align || 'left'"
+        :header-align="c.headerAlign || c.align || 'left'"
         :fixed="c.fixed"
         :sortable="c.sortable"
         :show-overflow-tooltip="c.tooltip !== false"
@@ -89,6 +90,27 @@ function onRowClick(row, col, evt) {
 </template>
 
 <style lang="scss" scoped>
-.data-table { background: #fff; border-radius: 4px; padding: 0 0 8px; }
-.pagination-wrap { padding: 12px 16px; display: flex; justify-content: flex-end; }
+.data-table {
+  background: var(--c-panel-bg);
+  border-radius: var(--radius-sm);
+  padding: 0 0 8px;
+
+  :deep(.el-table__header th) {
+    height: var(--h-table-row);
+    background: var(--c-table-header);
+    color: var(--c-text);
+    font-weight: 600;
+  }
+
+  :deep(.el-table__row) {
+    height: var(--h-table-row);
+  }
+}
+.pagination-wrap {
+  min-height: var(--h-pagination);
+  padding: 12px 16px;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+}
 </style>
