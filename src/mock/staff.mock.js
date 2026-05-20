@@ -6,6 +6,7 @@ const fmtDateTime = (d) => `${fmtDate(d)} ${pad(d.getHours())}:${pad(d.getMinute
 
 const DEPARTMENTS = ['nursing', 'medical', 'logistics', 'admin', 'security']
 const POSITIONS = ['director', 'head_nurse', 'nurse', 'aide', 'doctor', 'guard']
+const CARE_LEVELS = ['self', 'half', 'full', 'special']
 const STATUS = ['active', 'resigned', 'intern']
 
 const NAMES = [
@@ -48,6 +49,7 @@ const list = NAMES.map((name, i) => {
     phone: makePhone(i),
     department: dept,
     position: pos,
+    careLevel: CARE_LEVELS[i % CARE_LEVELS.length],
     hireDate,
     status,
     remark: '',
@@ -60,6 +62,7 @@ function applyFilters(items, q) {
     if (q.name && !it.name.includes(String(q.name).trim())) return false
     if (q.department && it.department !== q.department) return false
     if (q.position && it.position !== q.position) return false
+    if (q.careLevel && it.careLevel !== q.careLevel) return false
     if (q.gender && it.gender !== q.gender) return false
     if (q.status && it.status !== q.status) return false
     if (Array.isArray(q.hireDateRange) && q.hireDateRange.length === 2 && q.hireDateRange[0] && q.hireDateRange[1]) {

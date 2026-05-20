@@ -37,6 +37,7 @@ const defaultForm = {
   hireDate: '',
   department: null,
   position: null,
+  careLevel: null,
   status: 'active',
   remark: '',
 }

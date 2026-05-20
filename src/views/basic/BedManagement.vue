@@ -1,40 +1,35 @@
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { ArrowDown } from '@element-plus/icons-vue'
+import FilterBar from '@/components/common/FilterBar.vue'
+import DataTable from '@/components/common/DataTable.vue'
+import FormDialog from '@/components/common/FormDialog.vue'
+import { useResourcePage } from '@/composables/useResourcePage'
 import { fetchDict } from '@/api/dict'
 import { bedApi } from '@/api/bed'
 
 const buildingOpts = ref([])
 const floorOpts = ref([])
-const loading = ref(false)
-const saving = ref(false)
-const tableData = ref([])
-
-const filters = reactive({
+const defaultFilters = {
   building: 'A',
   floor: 1,
   bedNo: '',
-})
-
-const pagination = reactive({
-  page: 1,
-  size: 15,
-  total: 0,
-})
-
-const dialog = reactive({
-  visible: false,
-  mode: 'create',
-})
-
-const formRef = ref(null)
-const form = reactive({
+}
+const defaultForm = {
   id: null,
   buildingCode: '',
   floor: null,
   roomNo: '',
   bedNo: '',
+}
+
+const page = useResourcePage({
+  api: bedApi,
+  defaultFilters,
+  defaultForm,
+  pageSize: 15,
 })
+const { loading, list, filters, pagination, dialog, form } = page
 
 const rules = {
   buildingCode: [{ required: true, message: '请选择所属楼栋', trigger: 'change' }],
@@ -45,6 +40,28 @@ const rules = {
 
 const dialogTitle = computed(() => (dialog.mode === 'edit' ? '编辑床位' : '添加床位'))
 
+const filterFields = computed(() => [
+  { prop: 'building', label: '楼幢信息', type: 'select', options: buildingOpts.value, width: '296px' },
+  { prop: 'floor', label: '楼层信息', type: 'select', options: floorOpts.value, width: '296px' },
+  {
+    prop: 'bedNo',
+    label: '床位号',
+    type: 'select',
+    options: Array.from({ length: 9 }, (_, i) => {
+      const value = String(i + 1).padStart(2, '0')
+      return { value, label: value }
+    }),
+    width: '265px',
+  },
+])
+
+const columns = [
+  { prop: 'buildingName', label: '所属楼栋', minWidth: 310 },
+  { prop: 'floor', label: '所属楼层', minWidth: 310, formatter: (v) => `${v}楼` },
+  { prop: 'roomNo', label: '房间号', minWidth: 300 },
+  { prop: 'bedNo', label: '床位号', minWidth: 270 },
+]
+
 const roomOptions = computed(() => {
   const floor = form.floor || filters.floor
   if (!floor) return []
@@ -54,87 +71,30 @@ const roomOptions = computed(() => {
   })
 })
 
-async function loadData() {
-  loading.value = true
-  try {
-    const res = await bedApi.list({
-      building: filters.building,
-      floor: filters.floor,
-      bedNo: filters.bedNo,
-      page: pagination.page,
-      size: pagination.size,
-    })
-    const items = Array.isArray(res) ? res : res?.items || res?.list || []
-    tableData.value = items
-    pagination.total = Array.isArray(res) ? items.length : res?.total ?? items.length
-  } finally {
-    loading.value = false
-  }
-}
+const formFields = computed(() => [
+  { prop: 'buildingCode', label: '所属楼栋', type: 'select', options: buildingOpts.value },
+  { prop: 'floor', label: '所属楼层', type: 'select', options: floorOpts.value },
+  { prop: 'roomNo', label: '所属房间', type: 'select', options: roomOptions.value },
+  { prop: 'bedNo', label: '床位号' },
+])
 
-function search() {
-  pagination.page = 1
-  loadData()
-}
-
-function onPageChange(page) {
-  pagination.page = page
-  loadData()
-}
-
-function onSizeChange(size) {
-  pagination.size = size
-  pagination.page = 1
-  loadData()
-}
-
-function resetForm(row = {}) {
-  Object.assign(form, {
-    id: row.id || null,
-    buildingCode: row.buildingCode || filters.building || '',
-    floor: row.floor || filters.floor || null,
-    roomNo: row.roomNo || '',
-    bedNo: row.bedNo || '',
+function openCreate() {
+  page.openCreate({
+    buildingCode: filters.building || '',
+    floor: filters.floor || null,
   })
 }
 
-function openCreate() {
-  dialog.mode = 'create'
-  resetForm()
-  dialog.visible = true
-}
-
 function openEdit(row) {
-  dialog.mode = 'edit'
-  resetForm(row)
-  dialog.visible = true
+  page.openEdit(row)
 }
 
-async function save() {
-  if (!formRef.value) return
-  try {
-    await formRef.value.validate()
-  } catch {
-    return
-  }
-  saving.value = true
-  try {
-    const payload = { ...form, bedType: 'normal' }
-    if (dialog.mode === 'edit') {
-      await bedApi.update(payload)
-    } else {
-      await bedApi.create(payload)
-    }
-    dialog.visible = false
-    await loadData()
-  } finally {
-    saving.value = false
-  }
+function save(payload) {
+  return page.save({ ...payload, bedType: 'normal' })
 }
 
 async function remove(row) {
-  await bedApi.remove(row.id)
-  await loadData()
+  await page.remove(row, row.bedNo)
 }
 
 function onBatchCommand() {
@@ -151,119 +111,68 @@ onMounted(async () => {
   if (!floorOpts.value.some((it) => Number(it.value) === Number(filters.floor))) {
     filters.floor = floorOpts.value[0]?.value || null
   }
-  loadData()
+  page.load()
 })
 </script>
 
 <template>
   <div class="bed-management">
     <section class="bed-panel">
-      <div class="filter-row">
-        <div class="filter-item building-filter">
-          <span class="filter-label">楼幢信息</span>
-          <el-select v-model="filters.building" class="filter-control" placeholder="请选择楼幢">
-            <el-option v-for="item in buildingOpts" :key="item.value" :label="item.label" :value="item.value" />
-          </el-select>
-        </div>
-        <div class="filter-item floor-filter">
-          <span class="filter-label">楼层信息</span>
-          <el-select v-model="filters.floor" class="filter-control" placeholder="请选择楼层">
-            <el-option v-for="item in floorOpts" :key="item.value" :label="item.label" :value="item.value" />
-          </el-select>
-        </div>
-        <div class="filter-item bed-filter">
-          <span class="filter-label">床位号</span>
-          <el-select v-model="filters.bedNo" class="filter-control" placeholder="请选择床位号" clearable>
-            <el-option v-for="n in 9" :key="n" :label="String(n).padStart(2, '0')" :value="String(n).padStart(2, '0')" />
-          </el-select>
-        </div>
-        <el-button class="search-button" type="primary" @click="search">查询</el-button>
-        <div class="action-buttons">
-          <el-button class="add-button" type="primary" @click="openCreate">添加床位</el-button>
-          <el-dropdown trigger="click" @command="onBatchCommand">
-            <el-button class="batch-button" type="primary">
-              批量添加<el-icon class="batch-icon"><ArrowDown /></el-icon>
-            </el-button>
-            <template #dropdown>
-              <el-dropdown-menu>
-                <el-dropdown-item command="add">批量添加</el-dropdown-item>
-              </el-dropdown-menu>
-            </template>
-          </el-dropdown>
-        </div>
-      </div>
-
-      <el-table
-        v-loading="loading"
-        class="bed-table"
-        :data="tableData"
-        stripe
-        :row-style="{ height: '49px' }"
-        :cell-style="{ padding: '0' }"
-        :header-cell-style="{ height: '48px', padding: '0' }"
+      <FilterBar
+        :fields="filterFields"
+        :model-value="filters"
+        :loading="loading"
+        :show-reset="false"
+        class="bed-filter-bar"
+        @update:model-value="(v) => Object.assign(filters, v)"
+        @search="page.search"
       >
-        <el-table-column type="index" label="序号" width="70" />
-        <el-table-column prop="buildingName" label="所属楼栋" min-width="310" />
-        <el-table-column label="所属楼层" min-width="310">
-          <template #default="{ row }">{{ row.floor }}楼</template>
-        </el-table-column>
-        <el-table-column prop="roomNo" label="房间号" min-width="300" />
-        <el-table-column prop="bedNo" label="床位号" min-width="270" />
-        <el-table-column label="操作" width="190">
-          <template #default="{ row }">
-            <el-button link type="primary" class="table-link" @click="openEdit(row)">编辑</el-button>
-            <el-button link type="danger" class="table-link delete-link" @click="remove(row)">删除</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+        <template #extra>
+          <div class="action-buttons">
+            <el-button class="add-button" type="primary" @click="openCreate">添加床位</el-button>
+            <el-dropdown trigger="click" @command="onBatchCommand">
+              <el-button class="batch-button" type="primary">
+                批量添加<el-icon class="batch-icon"><ArrowDown /></el-icon>
+              </el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="add">批量添加</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+          </div>
+        </template>
+      </FilterBar>
 
-      <div class="pagination-row">
-        <el-pagination
-          :current-page="pagination.page"
-          :page-size="pagination.size"
-          :page-sizes="[15, 20, 50, 100]"
-          :total="pagination.total"
-          layout="sizes, total, prev, pager, next, jumper"
-          @current-change="onPageChange"
-          @size-change="onSizeChange"
-        />
-      </div>
+      <DataTable
+        class="bed-table"
+        :columns="columns"
+        :data="list"
+        :loading="loading"
+        :pagination="{ ...pagination, pageSizes: [15, 20, 50, 100], layout: 'sizes, total, prev, pager, next, jumper' }"
+        :actions-width="190"
+        @page-change="page.onPageChange"
+      >
+        <template #actions="{ row }">
+          <el-button link type="primary" class="table-link" @click="openEdit(row)">编辑</el-button>
+          <el-button link type="danger" class="table-link delete-link" @click="remove(row)">删除</el-button>
+        </template>
+      </DataTable>
     </section>
 
-    <el-dialog
+    <FormDialog
       v-model="dialog.visible"
       :title="dialogTitle"
+      :fields="formFields"
+      :data="form"
+      :rules="rules"
+      :loading="dialog.loading"
       width="400px"
       class="bed-dialog"
-      append-to-body
-      destroy-on-close
-      :close-on-click-modal="false"
-    >
-      <el-form ref="formRef" :model="form" :rules="rules" label-position="top">
-        <el-form-item label="所属楼栋" prop="buildingCode">
-          <el-select v-model="form.buildingCode" placeholder="请选择楼幢">
-            <el-option v-for="item in buildingOpts" :key="item.value" :label="item.label" :value="item.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="所属楼层" prop="floor">
-          <el-select v-model="form.floor" placeholder="请选择楼层">
-            <el-option v-for="item in floorOpts" :key="item.value" :label="item.label" :value="item.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="所属房间" prop="roomNo">
-          <el-select v-model="form.roomNo" placeholder="请选择房间">
-            <el-option v-for="item in roomOptions" :key="item.value" :label="item.label" :value="item.value" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="床位号" prop="bedNo">
-          <el-input v-model="form.bedNo" placeholder="请选择" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button class="dialog-cancel" @click="dialog.visible = false">取消</el-button>
-        <el-button class="dialog-save" type="primary" :loading="saving" @click="save">保存</el-button>
-      </template>
-    </el-dialog>
+      label-position="top"
+      label-width="0"
+      @submit="save"
+    />
   </div>
 </template>
 
@@ -285,48 +194,12 @@ onMounted(async () => {
   box-shadow: 0 4px 8px rgba(38, 43, 51, 0.08);
 }
 
-.filter-row {
-  display: flex;
-  align-items: center;
-  height: 32px;
-}
-
-.filter-item {
-  display: flex;
-  align-items: center;
-  height: 32px;
-}
-
-.building-filter {
-  margin-right: 96px;
-}
-
-.floor-filter {
-  margin-right: 96px;
-}
-
-.bed-filter {
-  margin-right: 55px;
-}
-
-.filter-label {
-  flex: 0 0 auto;
-  margin-right: 10px;
-  font-size: 14px;
-  line-height: 32px;
-  color: #364560;
-}
-
-.filter-control {
-  width: 200px;
-}
-
-.search-button {
-  width: 60px;
+.bed-filter-bar {
   height: 32px;
   padding: 0;
-  border-radius: 2px;
-  font-size: 14px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 
 .action-buttons {
@@ -372,7 +245,7 @@ onMounted(async () => {
   margin-left: 22px;
 }
 
-.pagination-row {
+.bed-table :deep(.pagination-wrap) {
   position: absolute;
   right: 20px;
   bottom: 33px;
@@ -380,17 +253,56 @@ onMounted(async () => {
   height: 28px;
   display: flex;
   align-items: center;
+  padding: 0;
 }
 
-:deep(.el-select__wrapper),
-:deep(.el-input__wrapper) {
+.bed-filter-bar :deep(.field) {
+  height: 32px;
+  gap: 10px;
+}
+
+.bed-filter-bar :deep(.field:nth-child(1)),
+.bed-filter-bar :deep(.field:nth-child(2)) {
+  margin-right: 80px;
+}
+
+.bed-filter-bar :deep(.field:nth-child(3)) {
+  margin-right: 39px;
+}
+
+.bed-filter-bar :deep(.label) {
+  color: #364560;
+  font-size: 14px;
+  line-height: 32px;
+}
+
+.bed-filter-bar :deep(.actions) {
+  margin-left: 0;
+}
+
+.bed-filter-bar :deep(.actions > .el-button) {
+  width: 60px;
+  height: 32px;
+  padding: 0;
+  border-radius: 2px;
+  font-size: 14px;
+}
+
+.bed-filter-bar :deep(.el-select) {
+  width: 200px !important;
+}
+
+.bed-filter-bar :deep(.el-select__wrapper),
+.bed-filter-bar :deep(.el-input__wrapper),
+.bed-dialog .el-select__wrapper,
+.bed-dialog .el-input__wrapper {
   min-height: 32px;
   border-radius: 2px;
   box-shadow: 0 0 0 1px #dcdfe6 inset;
 }
 
-:deep(.el-select__placeholder),
-:deep(.el-input__inner::placeholder) {
+.bed-filter-bar :deep(.el-select__placeholder),
+.bed-filter-bar :deep(.el-input__inner::placeholder) {
   color: #c9cdd4;
 }
 
@@ -429,43 +341,43 @@ onMounted(async () => {
   height: 0;
 }
 
-:deep(.pagination-row .el-pagination) {
+.bed-table :deep(.el-pagination) {
   width: 100%;
   font-size: 14px;
   color: #364560;
 }
 
-:deep(.pagination-row .el-pagination__sizes) {
+.bed-table :deep(.el-pagination__sizes) {
   margin-right: 12px;
 }
 
-:deep(.pagination-row .el-pagination__total) {
+.bed-table :deep(.el-pagination__total) {
   margin-right: auto;
 }
 
-:deep(.pagination-row .el-select) {
+.bed-table :deep(.el-pagination .el-select) {
   width: 60px;
 }
 
-:deep(.pagination-row .el-pager li),
-:deep(.pagination-row .btn-prev),
-:deep(.pagination-row .btn-next) {
+.bed-table :deep(.el-pager li),
+.bed-table :deep(.btn-prev),
+.bed-table :deep(.btn-next) {
   min-width: 40px;
   height: 28px;
   background: transparent;
   color: #364560;
 }
 
-:deep(.pagination-row .el-pager li.is-active) {
+.bed-table :deep(.el-pager li.is-active) {
   color: #2f54eb;
   font-weight: 400;
 }
 
-:deep(.pagination-row .el-pagination__jump) {
+.bed-table :deep(.el-pagination__jump) {
   margin-left: 18px;
 }
 
-:deep(.pagination-row .el-pagination__editor.el-input) {
+.bed-table :deep(.el-pagination__editor.el-input) {
   width: 60px;
 }
 </style>

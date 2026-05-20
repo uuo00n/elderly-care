@@ -1,33 +1,19 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ArrowDown } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import FormDialog from '@/components/common/FormDialog.vue'
+import { useResourcePage } from '@/composables/useResourcePage'
 import { fetchDicts } from '@/api/dict'
 import { elderApi } from '@/api/elder'
 
 const dicts = ref({ building: [], floor: [], careLevel: [], gender: [] })
-const loading = ref(false)
-const rows = ref([])
-
-const queryForm = reactive({
+const defaultFilters = {
   buildingCode: 'A',
   floor: 1,
   roomNo: 102,
   name: '',
-})
-
-const pagination = reactive({
-  page: 1,
-  size: 15,
-  total: 0,
-})
-
-const dialog = reactive({
-  visible: false,
-  mode: 'create',
-  loading: false,
-})
+}
 
 const defaultForm = {
   id: '',
@@ -49,7 +35,14 @@ const defaultForm = {
   emergencyRelation: '儿子',
   remark: '',
 }
-const form = reactive({ ...defaultForm })
+
+const page = useResourcePage({
+  api: elderApi,
+  defaultFilters,
+  defaultForm,
+  pageSize: 15,
+})
+const { loading, list: rows, filters: queryForm, pagination, dialog, form } = page
 
 const roomOptions = computed(() => {
   return Array.from({ length: 30 }, (_, i) => {
@@ -146,73 +139,33 @@ function displayRows() {
   }))
 }
 
-async function load(params = {}) {
-  loading.value = true
-  try {
-    const res = await elderApi.list({
-      page: pagination.page,
-      size: pagination.size,
-      ...params,
-    })
-    rows.value = res?.items || res?.list || []
-    pagination.total = res?.total ?? rows.value.length
-  } finally {
-    loading.value = false
-  }
-}
-
 function search() {
-  pagination.page = 1
-  load({ ...queryForm })
+  page.search({ ...queryForm })
 }
 
 function changePage(page) {
   if (page === 'ellipsis' || page < 1 || page > pageCount.value || page === pagination.page) return
-  pagination.page = page
-  load()
+  page.onPageChange({ page, size: pagination.size })
 }
 
 function changePageSize(size) {
-  pagination.size = Number(size) || 15
-  pagination.page = 1
-  load()
+  page.onPageChange({ page: 1, size: Number(size) || 15 })
 }
 
 function openCreate() {
-  Object.keys(form).forEach((key) => delete form[key])
-  Object.assign(form, defaultForm)
-  dialog.mode = 'create'
-  dialog.visible = true
+  page.openCreate()
 }
 
 function openEdit(row) {
-  Object.keys(form).forEach((key) => delete form[key])
-  Object.assign(form, defaultForm, row)
-  dialog.mode = 'edit'
-  dialog.visible = true
+  page.openEdit(row)
 }
 
 async function save(payload) {
-  dialog.loading = true
-  try {
-    if (dialog.mode === 'edit') {
-      await elderApi.update(payload)
-      ElMessage.success('保存成功')
-    } else {
-      await elderApi.create(payload)
-      ElMessage.success('新增成功')
-    }
-    dialog.visible = false
-    await load()
-  } finally {
-    dialog.loading = false
-  }
+  await page.save(payload)
 }
 
 async function remove(row) {
-  await elderApi.remove(row.id)
-  ElMessage.success('删除成功')
-  await load()
+  await page.remove(row, row.name)
 }
 
 function onImportSelect(cmd) {
@@ -225,7 +178,7 @@ function onExport() {
 
 onMounted(async () => {
   dicts.value = await fetchDicts(['building', 'floor', 'careLevel', 'gender'])
-  await load()
+  await page.load()
 })
 </script>
 
