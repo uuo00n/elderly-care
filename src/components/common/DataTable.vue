@@ -11,6 +11,10 @@ const props = defineProps({
   rowKey: { type: String, default: 'id' },
   emptyText: { type: String, default: '暂无数据' },
   actionsWidth: { type: [Number, String], default: 180 },
+  actionLabel: { type: String, default: '操作' },
+  border: { type: Boolean, default: false },
+  stripe: { type: Boolean, default: true },
+  tableHeight: { type: [Number, String], default: null },
 })
 
 const emit = defineEmits(['page-change', 'sort', 'selection-change', 'row-click'])
@@ -40,7 +44,9 @@ function onRowClick(row, col, evt) {
     <el-table
       :data="data"
       :row-key="rowKey"
-      stripe
+      :stripe="stripe"
+      :border="border"
+      :height="tableHeight"
       style="width: 100%"
       :empty-text="emptyText"
       @sort-change="onSortChange"
@@ -67,7 +73,7 @@ function onRowClick(row, col, evt) {
           <template v-else>{{ c.formatter(scope.row[c.prop], scope.row) }}</template>
         </template>
       </el-table-column>
-      <el-table-column v-if="$slots.actions" label="操作" :width="actionsWidth" align="center" fixed="right">
+      <el-table-column v-if="$slots.actions" :label="actionLabel" :width="actionsWidth" align="center" fixed="right">
         <template #default="scope">
           <slot name="actions" v-bind="scope" />
         </template>
@@ -77,7 +83,7 @@ function onRowClick(row, col, evt) {
     <div v-if="pagination" class="pagination-wrap">
       <el-pagination
         background
-        layout="total, sizes, prev, pager, next, jumper"
+        :layout="pagination.layout || 'total, sizes, prev, pager, next, jumper'"
         :total="pagination.total || 0"
         :page-size="pagination.size || 10"
         :current-page="pagination.page || 1"
@@ -94,6 +100,8 @@ function onRowClick(row, col, evt) {
   background: var(--c-panel-bg);
   border-radius: var(--radius-sm);
   padding: 0 0 8px;
+  border: 1px solid var(--c-border-soft);
+  box-shadow: var(--shadow-card);
 
   :deep(.el-table__header th) {
     height: var(--h-table-row);
@@ -104,6 +112,10 @@ function onRowClick(row, col, evt) {
 
   :deep(.el-table__row) {
     height: var(--h-table-row);
+  }
+
+  :deep(.el-table__empty-block) {
+    min-height: 220px;
   }
 }
 .pagination-wrap {

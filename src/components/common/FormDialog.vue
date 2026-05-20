@@ -9,6 +9,7 @@ const props = defineProps({
   rules: { type: Object, default: () => ({}) },
   width: { type: String, default: '600px' },
   labelWidth: { type: String, default: '100px' },
+  labelPosition: { type: String, default: 'right' },
   readonly: { type: Boolean, default: false },
   submitText: { type: String, default: '保存' },
   cancelText: { type: String, default: '取消' },
@@ -56,6 +57,7 @@ function onCancel() {
       :model="form"
       :rules="rules"
       :label-width="labelWidth"
+      :label-position="labelPosition"
       :disabled="readonly"
     >
       <el-form-item
@@ -71,10 +73,22 @@ function onCancel() {
               :placeholder="f.placeholder || '请选择'"
               clearable
               :multiple="f.multiple"
+              :filterable="f.filterable"
+              :disabled="f.disabled"
               style="width: 100%"
             >
               <el-option v-for="o in f.options || []" :key="o.value" :label="o.label" :value="o.value" />
             </el-select>
+          </template>
+          <template v-else-if="f.type === 'radio'">
+            <el-radio-group v-model="form[f.prop]">
+              <el-radio v-for="o in f.options || []" :key="o.value" :value="o.value">{{ o.label }}</el-radio>
+            </el-radio-group>
+          </template>
+          <template v-else-if="f.type === 'checkbox'">
+            <el-checkbox-group v-model="form[f.prop]">
+              <el-checkbox v-for="o in f.options || []" :key="o.value" :value="o.value">{{ o.label }}</el-checkbox>
+            </el-checkbox-group>
           </template>
           <template v-else-if="f.type === 'date'">
             <el-date-picker
@@ -82,11 +96,16 @@ function onCancel() {
               :type="f.dateType || 'date'"
               :placeholder="f.placeholder || '选择日期'"
               :value-format="f.valueFormat || 'YYYY-MM-DD'"
+              :disabled="f.disabled"
               style="width: 100%"
             />
           </template>
           <template v-else-if="f.type === 'switch'">
-            <el-switch v-model="form[f.prop]" />
+            <el-switch
+              v-model="form[f.prop]"
+              :active-value="f.activeValue ?? true"
+              :inactive-value="f.inactiveValue ?? false"
+            />
           </template>
           <template v-else-if="f.type === 'textarea'">
             <el-input
@@ -94,6 +113,7 @@ function onCancel() {
               type="textarea"
               :rows="f.rows || 3"
               :placeholder="f.placeholder || `请输入${f.label || ''}`"
+              :disabled="f.disabled"
             />
           </template>
           <template v-else-if="f.type === 'cascader'">
@@ -102,6 +122,7 @@ function onCancel() {
               :options="f.options || []"
               :props="f.cascaderProps || { checkStrictly: true }"
               :placeholder="f.placeholder || '请选择'"
+              :disabled="f.disabled"
               clearable
               style="width: 100%"
             />
@@ -112,6 +133,7 @@ function onCancel() {
               :min="f.min"
               :max="f.max"
               :step="f.step || 1"
+              :disabled="f.disabled"
               style="width: 100%"
             />
           </template>
@@ -119,6 +141,7 @@ function onCancel() {
             <el-input
               v-model="form[f.prop]"
               :placeholder="f.placeholder || `请输入${f.label || ''}`"
+              :disabled="f.disabled"
               clearable
             />
           </template>

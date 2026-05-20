@@ -97,10 +97,10 @@ export function useResourcePage(options = {}) {
     dialog.loading = true
     try {
       if (dialog.mode === 'create') {
-        await api.create(payload)
+        await api.create?.(payload)
         ElMessage.success('新增成功')
       } else if (dialog.mode === 'edit') {
-        await api.update(payload)
+        await api.update?.(payload)
         ElMessage.success('保存成功')
       }
       dialog.visible = false
@@ -111,6 +111,7 @@ export function useResourcePage(options = {}) {
   }
 
   async function remove(row, name = '此项') {
+    if (!api?.remove) return
     await ElMessageBox.confirm(`确认删除${name}？此操作不可恢复。`, '提示', {
       type: 'warning',
       confirmButtonText: '删除',
@@ -124,7 +125,12 @@ export function useResourcePage(options = {}) {
   async function batchRemove() {
     if (!selection.value.length) return ElMessage.warning('请选择要删除的项')
     await ElMessageBox.confirm(`确认删除选中的 ${selection.value.length} 项？`, '提示', { type: 'warning' })
-    await api.batchRemove?.(selection.value.map((r) => r.id))
+    const ids = selection.value.map((r) => r.id)
+    if (api.batchRemove) {
+      await api.batchRemove(ids)
+    } else if (api.remove) {
+      await Promise.all(ids.map((id) => api.remove(id)))
+    }
     ElMessage.success('删除成功')
     selection.value = []
     load()

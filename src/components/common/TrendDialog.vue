@@ -28,7 +28,7 @@ const summary = ref({ min: '-', max: '-', avg: '-' })
 const autoresize = { throttle: 100 }
 const hasData = computed(() => seriesData.value.series.some((item) => item.data?.length))
 const chartOption = computed(() => ({
-  color: ['#2f54eb', '#1ec997'],
+  color: ['#2f54eb', '#1ec997', '#fc7d28', '#ff3b4a'],
   tooltip: { trigger: 'axis' },
   legend: { top: 0, right: 8, textStyle: { color: '#677280' } },
   grid: { left: 40, right: 20, top: 42, bottom: 36 },
@@ -92,13 +92,20 @@ function updateSummary(series) {
 }
 
 async function load() {
-  if (!props.fetcher) return
+  if (!props.fetcher) {
+    seriesData.value = { labels: [], series: [] }
+    updateSummary([])
+    return
+  }
   loading.value = true
   try {
     const res = await props.fetcher({ metric: props.metric, ...filters })
     const normalized = normalizeTrend(res)
     seriesData.value = normalized
     updateSummary(normalized.series)
+  } catch {
+    seriesData.value = { labels: [], series: [] }
+    updateSummary([])
   } finally {
     loading.value = false
   }

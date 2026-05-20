@@ -4,6 +4,7 @@ import { ref, watch, onBeforeUnmount } from 'vue'
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
   personId: { type: [String, Number], default: null },
+  title: { type: String, default: '轨迹回放' },
   fetcher: { type: Function, default: null },
   width: { type: String, default: '900px' },
 })
@@ -54,11 +55,18 @@ function destroyMap() {
 }
 
 async function loadTrack() {
-  if (!props.fetcher) return
+  if (!props.fetcher) {
+    points.value = []
+    drawAll()
+    return
+  }
   loading.value = true
   try {
     const res = await props.fetcher({ personId: props.personId })
     points.value = res?.points || []
+    drawAll()
+  } catch {
+    points.value = []
     drawAll()
   } finally {
     loading.value = false
@@ -71,11 +79,13 @@ function drawAll() {
   if (pathLayer) pathLayer.remove()
   if (markerLayer) markerLayer.remove()
   const latlngs = points.value.map((p) => [p.y, p.x])
-  pathLayer = L.polyline(latlngs, { color: '#2f54eb', weight: 3 }).addTo(map)
-  if (latlngs.length) {
-    markerLayer = L.circleMarker(latlngs[0], { radius: 6, fillColor: '#ff3b4a', color: '#fff', fillOpacity: 1 }).addTo(map)
-    map.fitBounds(pathLayer.getBounds(), { padding: [20, 20] })
+  if (!latlngs.length) {
+    currentIdx.value = 0
+    return
   }
+  pathLayer = L.polyline(latlngs, { color: '#2f54eb', weight: 3 }).addTo(map)
+  markerLayer = L.circleMarker(latlngs[0], { radius: 6, fillColor: '#ff3b4a', color: '#fff', fillOpacity: 1 }).addTo(map)
+  map.fitBounds(pathLayer.getBounds(), { padding: [20, 20] })
   currentIdx.value = 0
 }
 
@@ -107,25 +117,34 @@ onBeforeUnmount(() => { stop(); destroyMap() })
 <template>
   <el-dialog
     v-model="visible"
-    title="轨迹回放"
+    :title="title"
     :width="width"
     :close-on-click-modal="false"
     append-to-body
     destroy-on-close
   >
     <div class="controls">
-      <el-button v-if="!playing" type="primary" @click="play">播放</el-button>
+      <el-button v-if="!playing" type="primary" :disabled="!points.length" @click="play">播放</el-button>
       <el-button v-else @click="stop">暂停</el-button>
-      <el-button @click="reset">重置</el-button>
+      <el-button :disabled="!points.length" @click="reset">重置</el-button>
       <span class="lbl">速度</span>
       <el-slider v-model="speed" :min="0.5" :max="4" :step="0.5" style="width: 160px" />
       <span class="idx">{{ currentIdx + 1 }} / {{ points.length }}</span>
     </div>
-    <div ref="mapRef" v-loading="loading" class="map" />
+    <div class="map-wrap">
+      <div ref="mapRef" v-loading="loading" class="map" />
+      <el-empty v-if="!loading && !points.length" class="empty" description="暂无轨迹数据" />
+    </div>
   </el-dialog>
 </template>
 
 <style lang="scss" scoped>
 .controls { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; .lbl { font-size: 13px; color: #364560; } .idx { color: #677280; font-size: 12px; } }
+.map-wrap { position: relative; height: 420px; }
 .map { width: 100%; height: 420px; background: #f5f7fa; border-radius: 4px; }
+.empty {
+  position: absolute;
+  inset: 0;
+  background: rgba(245, 247, 250, 0.9);
+}
 </style>

@@ -6,9 +6,11 @@ const props = defineProps({
   fields: { type: Array, default: () => [] },
   modelValue: { type: Object, default: () => ({}) },
   inline: { type: Boolean, default: true },
+  loading: { type: Boolean, default: false },
   searchText: { type: String, default: '查询' },
   resetText: { type: String, default: '重置' },
   showReset: { type: Boolean, default: true },
+  showSearch: { type: Boolean, default: true },
 })
 const emit = defineEmits(['update:modelValue', 'search', 'reset'])
 
@@ -44,6 +46,7 @@ function fieldWidth(field, fallback) {
   <div class="filter-bar" :class="{ inline }">
     <div v-for="f in fields" :key="f.prop" class="field" :style="{ width: fieldWidth(f, colWidth) }">
       <label v-if="f.label" class="label">{{ f.label }}</label>
+      <slot :name="`field-${f.prop}`" :form="form" :field="f">
       <template v-if="f.type === 'select'">
         <el-select
           v-model="form[f.prop]"
@@ -84,6 +87,17 @@ function fieldWidth(field, fallback) {
           :style="{ width: fieldWidth(f, '180px') }"
         />
       </template>
+      <template v-else-if="f.type === 'number'">
+        <el-input-number
+          v-model="form[f.prop]"
+          :min="f.min"
+          :max="f.max"
+          :step="f.step || 1"
+          :placeholder="f.placeholder"
+          :disabled="f.disabled"
+          :style="{ width: fieldWidth(f, '160px') }"
+        />
+      </template>
       <template v-else-if="f.type === 'daterange'">
         <el-date-picker
           v-model="form[f.prop]"
@@ -106,12 +120,14 @@ function fieldWidth(field, fallback) {
           @keyup.enter="onSearch"
         />
       </template>
+      </slot>
     </div>
 
     <div class="actions">
-      <el-button type="primary" :icon="Search" @click="onSearch">{{ searchText }}</el-button>
+      <slot name="prepend-actions" :form="form" />
+      <el-button v-if="showSearch" type="primary" :icon="Search" :loading="loading" @click="onSearch">{{ searchText }}</el-button>
       <el-button v-if="showReset" :icon="Refresh" @click="onReset">{{ resetText }}</el-button>
-      <slot name="extra" />
+      <slot name="extra" :form="form" />
     </div>
   </div>
 </template>
@@ -125,19 +141,28 @@ function fieldWidth(field, fallback) {
   background: var(--c-panel-bg);
   border-radius: var(--radius-sm);
   align-items: flex-end;
+  border: 1px solid var(--c-border-soft);
+  box-shadow: var(--shadow-card);
   &.inline { align-items: center; }
 }
 .field {
   display: flex;
   align-items: center;
   gap: 8px;
-  .label { font-size: 14px; color: #364560; white-space: nowrap; }
+  .label { font-size: 14px; color: var(--c-text-regular); white-space: nowrap; }
   :deep(.el-input__wrapper),
-  :deep(.el-select__wrapper) {
+  :deep(.el-select__wrapper),
+  :deep(.el-input-number) {
     min-height: var(--h-control);
     height: var(--h-control);
     border-radius: 2px;
   }
 }
-.actions { display: flex; gap: 8px; margin-left: auto; }
+.actions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+  align-items: center;
+  flex-wrap: wrap;
+}
 </style>
