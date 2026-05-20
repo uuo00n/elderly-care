@@ -1,7 +1,8 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { Close } from '@element-plus/icons-vue'
+import { Close, Plus, Select } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import FilterBar from '@/components/common/FilterBar.vue'
 import { fetchDict } from '@/api/dict'
 import { wearableApi } from '@/api/device'
 
@@ -51,6 +52,13 @@ const bindTree = computed(() => {
     }))
     .filter((group) => group.children.length)
 })
+
+const filterFields = computed(() => [
+  { prop: 'userName', label: '使用人', placeholder: '请输入', width: 240 },
+  { prop: 'bindingStatus', label: '绑定状态', type: 'select', options: bindStatusOptions.value, placeholder: '全部', width: 120, minWidth: 120 },
+  { prop: 'deviceNo', label: '设备编号', placeholder: '请输入', width: 240 },
+  { prop: 'sn', label: '设备SN', placeholder: '请输入', width: 240 },
+])
 
 function createDefaultForm() {
   return {
@@ -240,28 +248,19 @@ onMounted(async () => {
 <template>
   <div class="wearables-page">
     <section class="panel">
-          <div class="filters">
-            <label class="filter filter-user">
-              <span>使用人</span>
-              <el-input v-model="filters.userName" placeholder="请输入" clearable @keyup.enter="search" />
-            </label>
-            <label class="filter filter-status">
-              <span>绑定状态</span>
-              <el-select v-model="filters.bindingStatus" placeholder="全部" clearable>
-                <el-option v-for="item in bindStatusOptions" :key="item.value" :label="item.label" :value="item.value" />
-              </el-select>
-            </label>
-            <label class="filter filter-device">
-              <span>设备编号</span>
-              <el-input v-model="filters.deviceNo" placeholder="请输入" clearable @keyup.enter="search" />
-            </label>
-            <label class="filter filter-sn">
-              <span>设备SN</span>
-              <el-input v-model="filters.sn" placeholder="请输入" clearable @keyup.enter="search" />
-            </label>
-            <el-button class="query-btn" type="primary" :loading="loading" @click="search">查询</el-button>
-            <el-button class="add-btn" type="primary" :loading="saving" @click="openCreate">添加</el-button>
-          </div>
+          <FilterBar
+            class="wearables-filter-bar"
+            :fields="filterFields"
+            :model-value="filters"
+            :loading="loading"
+            :show-reset="false"
+            @update:model-value="(v) => Object.assign(filters, v)"
+            @search="search"
+          >
+            <template #extra>
+              <el-button class="add-btn" type="primary" :icon="Plus" :loading="saving" @click="openCreate">添加</el-button>
+            </template>
+          </FilterBar>
 
           <el-table
             v-loading="loading"
@@ -342,8 +341,8 @@ onMounted(async () => {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="editDialog.visible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="saveDevice">保存</el-button>
+        <el-button :icon="Close" @click="editDialog.visible = false">取消</el-button>
+        <el-button type="primary" :icon="Select" :loading="saving" @click="saveDevice">保存</el-button>
       </template>
     </el-dialog>
 
@@ -382,8 +381,8 @@ onMounted(async () => {
         </div>
       </div>
       <template #footer>
-        <el-button @click="bindDialog.visible = false">取消</el-button>
-        <el-button type="primary" :loading="saving" @click="saveBind">保存</el-button>
+        <el-button :icon="Close" @click="bindDialog.visible = false">取消</el-button>
+        <el-button type="primary" :icon="Select" :loading="saving" @click="saveBind">保存</el-button>
       </template>
     </el-dialog>
   </div>
@@ -401,62 +400,17 @@ onMounted(async () => {
   background: #fff;
   border-radius: 10px;
   box-shadow: 0 4px 10px rgba(229, 230, 235, 0.7);
+  min-width: 0;
 }
 
-.filters {
-  display: grid;
-  grid-template-columns: 252px 266px 266px 257px 60px 70px;
-  column-gap: 70px;
-  align-items: center;
-  height: 32px;
+.wearables-filter-bar {
   margin-bottom: 20px;
 }
 
-.filter {
-  display: grid;
-  align-items: center;
-  color: #364560;
-  font-size: 14px;
-  line-height: 32px;
-
-  span {
-    text-align: right;
-  }
-
-  :deep(.el-input__wrapper),
-  :deep(.el-select__wrapper) {
-    height: 32px;
-    min-height: 32px;
-    border-radius: 2px;
-    box-shadow: 0 0 0 1px #dcdfe6 inset;
-  }
-}
-
-.filter-user {
-  grid-template-columns: 42px 200px;
-  gap: 10px;
-}
-
-.filter-status {
-  grid-template-columns: 56px 200px;
-  gap: 10px;
-}
-
-.filter-device {
-  grid-template-columns: 56px 200px;
-  gap: 10px;
-}
-
-.filter-sn {
-  grid-template-columns: 47px 200px;
-  gap: 10px;
-}
-
-.query-btn,
 .add-btn {
-  width: 60px;
+  min-width: 72px;
   height: 32px;
-  border-radius: 2px;
+  border-radius: var(--radius-control);
 }
 
 .wearables-table {
@@ -570,7 +524,7 @@ onMounted(async () => {
 
   :deep(.el-select__wrapper) {
     min-height: 32px;
-    border-radius: 2px;
+    border-radius: var(--radius-control);
   }
 }
 
@@ -618,9 +572,9 @@ onMounted(async () => {
   padding: 16px 20px 20px;
 
   .el-button {
-    width: 60px;
+    min-width: 72px;
     height: 32px;
-    border-radius: 2px;
+    border-radius: var(--radius-control);
   }
 }
 
@@ -661,7 +615,7 @@ onMounted(async () => {
 
   :deep(.el-input__wrapper) {
     height: 32px;
-    border-radius: 2px;
+    border-radius: var(--radius-control);
     box-shadow: 0 0 0 1px #dcdfe6 inset;
   }
 }
@@ -682,7 +636,7 @@ onMounted(async () => {
 .tree-line,
 .tree-user {
   display: block;
-  width: 328px;
+  width: calc(100% - 16px);
   height: 32px;
   border: 0;
   background: transparent;
@@ -699,6 +653,7 @@ onMounted(async () => {
 .tree-user {
   margin-left: 16px;
   padding-left: 60px;
+  border-radius: var(--radius-control);
   cursor: pointer;
 }
 

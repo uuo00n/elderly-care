@@ -146,11 +146,9 @@ onMounted(async () => {
       />
 
       <div class="toolbar">
-        <div class="toolbar-left">
+        <div class="toolbar-actions page-actions">
           <el-button type="primary" :icon="Plus" @click="openCreate">添加{{ deviceLabel }}</el-button>
           <el-button :icon="Delete" :disabled="!selection.length" @click="batchRemove">批量删除</el-button>
-        </div>
-        <div class="toolbar-right">
           <el-button :icon="Upload" @click="importRows">导入</el-button>
           <el-button :icon="Download" @click="exportRows">导出</el-button>
         </div>
@@ -217,15 +215,18 @@ onMounted(async () => {
 
 .toolbar {
   display: flex;
-  justify-content: space-between;
+  justify-content: flex-end;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
   margin: 16px 0 12px;
 }
 
-.toolbar-left,
-.toolbar-right {
+.toolbar-actions {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
+  margin-left: auto;
 }
 
 .battery {
