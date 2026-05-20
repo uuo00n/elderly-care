@@ -7,13 +7,14 @@
 
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Edit, Delete, MoreFilled, ArrowDown, Upload } from '@element-plus/icons-vue'
+import { Edit, Delete, MoreFilled, ArrowDown, Upload, Plus, Select, Close } from '@element-plus/icons-vue'
 import { roomApi } from '@/api/room'
 
 const buildings = ref([])
 const currentBuildingCode = ref('')
 const rooms = ref([]) // 当前楼栋下的房间扁平数组
 const loading = ref(false)
+const activeBuildingGroups = ref(['all'])
 
 const currentBuilding = computed(
   () => buildings.value.find((b) => b.code === currentBuildingCode.value) || null,
@@ -219,10 +220,10 @@ function selectedBuildingLabel(code) {
         <div class="aside-head">
           <span class="aside-title">楼幢</span>
           <div class="aside-actions">
-            <el-button type="primary" link class="btn-add" @click="openAddBuilding">添加</el-button>
+            <el-button type="primary" link :icon="Plus" class="btn-add" @click="openAddBuilding">添加</el-button>
             <el-dropdown trigger="click" @command="onImport">
               <span class="btn-import">
-                导入<el-icon class="caret"><ArrowDown /></el-icon>
+                <el-icon><Upload /></el-icon>导入<el-icon class="caret"><ArrowDown /></el-icon>
               </span>
               <template #dropdown>
                 <el-dropdown-menu>
@@ -236,47 +237,54 @@ function selectedBuildingLabel(code) {
           </div>
         </div>
 
-        <div class="building-root">
-          <el-icon class="root-caret"><ArrowDown /></el-icon>
-          <span>全部楼幢</span>
-        </div>
+        <el-collapse
+          v-model="activeBuildingGroups"
+          class="building-collapse"
+          expand-icon-position="left"
+        >
+          <el-collapse-item name="all">
+            <template #title>
+              <span class="building-root-title">全部楼幢</span>
+            </template>
 
-        <ul class="building-list">
-          <li
-            v-for="b in buildings"
-            :key="b.code"
-            class="building-item"
-            :class="{ active: b.code === currentBuildingCode }"
-            @click="selectBuilding(b.code)"
-          >
-            <span class="bi-name">{{ b.name }}</span>
-            <el-dropdown
-              trigger="click"
-              placement="bottom-end"
-              @command="(k) => onBuildingMenu(b.code, k)"
-              @click.stop
-            >
-              <el-icon class="bi-more" @click.stop><MoreFilled /></el-icon>
-              <template #dropdown>
-                <el-dropdown-menu>
-                  <el-dropdown-item command="add-room">添加房间</el-dropdown-item>
-                  <el-dropdown-item command="remove" divided>
-                    <span style="color: var(--c-alert)">删除栋号</span>
-                  </el-dropdown-item>
-                </el-dropdown-menu>
-              </template>
-            </el-dropdown>
-          </li>
-          <li v-if="!buildings.length" class="building-empty">暂无楼幢</li>
-        </ul>
+            <ul class="building-list">
+              <li
+                v-for="b in buildings"
+                :key="b.code"
+                class="building-item"
+                :class="{ active: b.code === currentBuildingCode }"
+                @click="selectBuilding(b.code)"
+              >
+                <span class="bi-name">{{ b.name }}</span>
+                <el-dropdown
+                  trigger="click"
+                  placement="bottom-end"
+                  @command="(k) => onBuildingMenu(b.code, k)"
+                  @click.stop
+                >
+                  <el-icon class="bi-more" @click.stop><MoreFilled /></el-icon>
+                  <template #dropdown>
+                    <el-dropdown-menu>
+                      <el-dropdown-item command="add-room">添加房间</el-dropdown-item>
+                      <el-dropdown-item command="remove" divided>
+                        <span style="color: var(--c-alert)">删除栋号</span>
+                      </el-dropdown-item>
+                    </el-dropdown-menu>
+                  </template>
+                </el-dropdown>
+              </li>
+              <li v-if="!buildings.length" class="building-empty">暂无楼幢</li>
+            </ul>
+          </el-collapse-item>
+        </el-collapse>
       </aside>
 
       <section class="room-main">
         <header class="main-head">
           <h2 class="main-title">{{ currentBuilding ? currentBuilding.name : '请选择楼幢' }}</h2>
           <div class="main-actions">
-            <el-button type="primary" class="btn-primary-fixed" @click="openAddRoom">添加房间</el-button>
-            <el-button class="btn-danger-line" plain @click="deleteCurrentBuilding">删除栋号</el-button>
+            <el-button type="primary" :icon="Plus" class="btn-primary-fixed" @click="openAddRoom">添加房间</el-button>
+            <el-button :icon="Delete" class="btn-danger-line" plain @click="deleteCurrentBuilding">删除栋号</el-button>
           </div>
         </header>
 
@@ -317,8 +325,8 @@ function selectedBuildingLabel(code) {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="buildingDlg.visible = false">取消</el-button>
-        <el-button type="primary" @click="submitBuilding(buildingDlg.data)">保存</el-button>
+        <el-button :icon="Close" @click="buildingDlg.visible = false">取消</el-button>
+        <el-button type="primary" :icon="Select" @click="submitBuilding(buildingDlg.data)">保存</el-button>
       </template>
     </el-dialog>
 
@@ -345,8 +353,8 @@ function selectedBuildingLabel(code) {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="roomDlg.visible = false">取消</el-button>
-        <el-button type="primary" @click="submitRoom(roomDlg.data)">保存</el-button>
+        <el-button :icon="Close" @click="roomDlg.visible = false">取消</el-button>
+        <el-button type="primary" :icon="Select" @click="submitRoom(roomDlg.data)">保存</el-button>
       </template>
     </el-dialog>
 
@@ -365,8 +373,8 @@ function selectedBuildingLabel(code) {
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button @click="editing.visible = false">取消</el-button>
-        <el-button type="primary" @click="submitEditRoom(editing.data)">保存</el-button>
+        <el-button :icon="Close" @click="editing.visible = false">取消</el-button>
+        <el-button type="primary" :icon="Select" @click="submitEditRoom(editing.data)">保存</el-button>
       </template>
     </el-dialog>
   </div>
@@ -374,6 +382,8 @@ function selectedBuildingLabel(code) {
 
 <style scoped lang="scss">
 .room-page {
+  display: flex;
+  min-width: 0;
   padding: 20px;
   background: var(--c-bg);
   min-height: calc(100vh - var(--h-header) - var(--h-tabs));
@@ -381,8 +391,10 @@ function selectedBuildingLabel(code) {
 
 .room-shell {
   display: flex;
+  flex: 1;
   width: 100%;
-  min-height: 986px;
+  min-width: 0;
+  min-height: calc(100vh - var(--h-header) - var(--h-tabs) - 72px);
   overflow: hidden;
   background: #fff;
   border-radius: 10px;
@@ -431,6 +443,7 @@ function selectedBuildingLabel(code) {
   align-items: center;
   gap: 3px;
   height: 32px;
+  border-radius: var(--radius-control);
   font-size: 14px;
   color: #2f54eb;
   cursor: pointer;
@@ -447,20 +460,41 @@ function selectedBuildingLabel(code) {
   }
 }
 
-.building-root {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: 40px;
-  padding: 0 20px;
-  color: #364560;
-  font-size: 14px;
+.building-collapse {
+  --el-collapse-header-height: 40px;
+  --el-collapse-header-bg-color: transparent;
+  --el-collapse-content-bg-color: transparent;
+  --el-collapse-border-color: transparent;
+  border: 0;
+
+  :deep(.el-collapse-item__header) {
+    height: 40px;
+    padding: 0 20px;
+    border: 0;
+    color: #364560;
+    font-size: 14px;
+    line-height: 40px;
+  }
+
+  :deep(.el-collapse-item__arrow) {
+    margin: 0 8px 0 0;
+    color: #364560;
+    font-size: 12px;
+  }
+
+  :deep(.el-collapse-item__wrap) {
+    border: 0;
+  }
+
+  :deep(.el-collapse-item__content) {
+    padding: 0;
+  }
 }
 
-.root-caret {
+.building-root-title {
   color: #364560;
-  font-size: 12px;
-  transform: rotate(-90deg);
+  font-size: 14px;
+  font-weight: 400;
 }
 
 .building-list {
@@ -475,7 +509,7 @@ function selectedBuildingLabel(code) {
   align-items: center;
   justify-content: space-between;
   padding: 0 8px 0 21px;
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   cursor: pointer;
   color: #364560;
   font-size: 14px;
@@ -517,6 +551,7 @@ function selectedBuildingLabel(code) {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  overflow: hidden;
 }
 
 .main-head {
@@ -536,14 +571,15 @@ function selectedBuildingLabel(code) {
 
 .main-actions {
   display: flex;
+  flex-shrink: 0;
   gap: 20px;
 }
 
 .btn-primary-fixed,
 .btn-danger-line {
-  width: 90px;
+  width: 112px;
   height: 32px;
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   font-size: 14px;
 }
 
@@ -561,7 +597,9 @@ function selectedBuildingLabel(code) {
 
 .floor-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(520px, 1fr));
+  flex: 1;
+  min-height: 0;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 20px;
   align-content: start;
   overflow: auto;
@@ -569,6 +607,7 @@ function selectedBuildingLabel(code) {
 }
 
 .floor-block {
+  min-width: 0;
   background: #f7f8fa;
   border-radius: 4px;
   min-height: 356px;
@@ -585,13 +624,14 @@ function selectedBuildingLabel(code) {
 
 .rooms-grid {
   display: grid;
-  grid-template-columns: repeat(4, 145px);
+  grid-template-columns: repeat(auto-fill, minmax(145px, 1fr));
   gap: 20px;
   align-content: start;
 }
 
 .room-card {
-  width: 145px;
+  width: 100%;
+  max-width: 182px;
   height: 80px;
   background: #e3ecf2;
   border: 0;
@@ -672,7 +712,7 @@ function selectedBuildingLabel(code) {
   :deep(.el-input__wrapper),
   :deep(.el-select__wrapper) {
     min-height: 32px;
-    border-radius: 2px;
+    border-radius: var(--radius-control);
     box-shadow: 0 0 0 1px #dcdfe6 inset;
   }
 }
@@ -716,14 +756,20 @@ function selectedBuildingLabel(code) {
 }
 
 :global(.sketch-room-dialog .el-dialog__footer .el-button) {
-  width: 60px;
+  min-width: 72px;
   height: 32px;
-  border-radius: 2px;
+  border-radius: var(--radius-control);
 }
 
 @media (max-width: 1500px) {
   .floor-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 1280px) {
+  .main-actions {
+    gap: 10px;
   }
 }
 </style>

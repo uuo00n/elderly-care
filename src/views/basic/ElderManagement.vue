@@ -1,7 +1,8 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
-import { ArrowDown } from '@element-plus/icons-vue'
+import { ArrowDown, Download, Plus, Search, Upload } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
+import DataTable from '@/components/common/DataTable.vue'
 import FormDialog from '@/components/common/FormDialog.vue'
 import { useResourcePage } from '@/composables/useResourcePage'
 import { fetchDicts } from '@/api/dict'
@@ -52,17 +53,15 @@ const roomOptions = computed(() => {
 })
 
 const columns = [
-  { prop: 'seq', label: '序号', width: 70 },
   { prop: 'floorInfo', label: '楼层信息', width: 200 },
   { prop: 'roomInfo', label: '房间信息', width: 180 },
   { prop: 'name', label: '人员名称', width: 150 },
-  { prop: 'genderLabel', label: '性别', width: 80 },
+  { prop: 'genderLabel', label: '性别', width: 90 },
   { prop: 'ageText', label: '年龄', width: 100 },
   { prop: 'careLevelLabel', label: '评级', width: 160 },
   { prop: 'phone', label: '联系电话', width: 180 },
-  { prop: 'emergencyName', label: '紧急联系人', width: 140 },
+  { prop: 'emergencyName', label: '紧急联系人', width: 150 },
   { prop: 'emergencyPhone', label: '联系电话', width: 180 },
-  { prop: 'actions', label: '操作', width: 172 },
 ]
 
 const dialogTitle = computed(() => (dialog.mode === 'edit' ? '编辑老人信息' : '添加老人信息'))
@@ -114,13 +113,6 @@ const formRules = {
   phone: [{ pattern: /^1\d{10}$/, message: '请输入有效手机号', trigger: 'blur' }],
 }
 
-const pageCount = computed(() => Math.max(1, Math.ceil(pagination.total / pagination.size)))
-
-const pagerItems = computed(() => {
-  if (pageCount.value <= 7) return Array.from({ length: pageCount.value }, (_, i) => i + 1)
-  return [1, 2, 3, 4, 5, 'ellipsis', pageCount.value]
-})
-
 function genderLabel(val) {
   return dicts.value.gender.find((x) => x.value === val)?.label || (val === 'male' ? '男' : '女')
 }
@@ -129,7 +121,7 @@ function careLevelLabel(val) {
   return dicts.value.careLevel.find((x) => x.value === val)?.label || val
 }
 
-function displayRows() {
+const tableRows = computed(() => {
   return rows.value.map((row, index) => ({
     ...row,
     seq: (pagination.page - 1) * pagination.size + index + 1,
@@ -137,19 +129,10 @@ function displayRows() {
     ageText: `${row.age}岁`,
     careLevelLabel: careLevelLabel(row.careLevel),
   }))
-}
+})
 
 function search() {
   page.search({ ...queryForm })
-}
-
-function changePage(page) {
-  if (page === 'ellipsis' || page < 1 || page > pageCount.value || page === pagination.page) return
-  page.onPageChange({ page, size: pagination.size })
-}
-
-function changePageSize(size) {
-  page.onPageChange({ page: 1, size: Number(size) || 15 })
 }
 
 function openCreate() {
@@ -227,12 +210,12 @@ onMounted(async () => {
           <el-input v-model="queryForm.name" class="filter-control" placeholder="请填写姓名" />
         </label>
 
-        <el-button type="primary" class="query-button" @click="search">查询</el-button>
+        <el-button type="primary" :icon="Search" class="query-button" @click="search">查询</el-button>
 
-        <div class="action-buttons">
-          <el-button type="primary" class="top-button add-button" @click="openCreate">添加</el-button>
+        <div class="action-buttons page-actions">
+          <el-button type="primary" :icon="Plus" @click="openCreate">添加</el-button>
           <el-dropdown trigger="click" @command="onImportSelect">
-            <el-button type="primary" class="top-button import-button">
+            <el-button type="primary" :icon="Upload">
               导入
               <el-icon class="button-caret"><ArrowDown /></el-icon>
             </el-button>
@@ -243,83 +226,25 @@ onMounted(async () => {
               </el-dropdown-menu>
             </template>
           </el-dropdown>
-          <el-button type="primary" class="top-button export-button" @click="onExport">导出</el-button>
+          <el-button type="primary" :icon="Download" @click="onExport">导出</el-button>
         </div>
       </div>
 
-      <div class="table-wrap" v-loading="loading">
-        <table class="elder-table">
-          <colgroup>
-            <col v-for="col in columns" :key="col.prop" :style="{ width: `${col.width}px` }">
-          </colgroup>
-          <thead>
-            <tr>
-              <th v-for="col in columns" :key="col.prop">{{ col.label }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr v-for="row in displayRows()" :key="row.id">
-              <td>{{ row.seq }}</td>
-              <td>{{ row.floorInfo }}</td>
-              <td>{{ row.roomInfo }}</td>
-              <td>{{ row.name }}</td>
-              <td>{{ row.genderLabel }}</td>
-              <td>{{ row.ageText }}</td>
-              <td>{{ row.careLevelLabel }}</td>
-              <td>{{ row.phone }}</td>
-              <td>{{ row.emergencyName }}</td>
-              <td>{{ row.emergencyPhone }}</td>
-              <td>
-                <button class="link edit" type="button" @click="openEdit(row)">编辑</button>
-                <button class="link delete" type="button" @click="remove(row)">删除</button>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-
-      <div class="pager">
-        <div class="pager-left">
-          <span>每页</span>
-          <el-select
-            :model-value="pagination.size"
-            class="page-size"
-            popper-class="elder-page-size-popper"
-            @change="changePageSize"
-          >
-            <el-option :value="15" label="15" />
-            <el-option :value="20" label="20" />
-            <el-option :value="50" label="50" />
-          </el-select>
-          <span>条</span>
-          <span class="total">共 {{ pagination.total }} 条</span>
-        </div>
-
-        <div class="pager-right">
-          <button class="pager-arrow prev" type="button" @click="changePage(pagination.page - 1)" />
-          <button
-            v-for="item in pagerItems"
-            :key="item"
-            class="pager-num"
-            :class="{ active: item === pagination.page, ellipsis: item === 'ellipsis' }"
-            type="button"
-            @click="changePage(item)"
-          >
-            {{ item === 'ellipsis' ? '...' : item }}
-          </button>
-          <button class="pager-arrow next" type="button" @click="changePage(pagination.page + 1)" />
-          <span class="goto-label">前往</span>
-          <el-input-number
-            :model-value="pagination.page"
-            class="goto-input"
-            :min="1"
-            :max="pageCount"
-            :controls="false"
-            @change="changePage"
-          />
-          <span>页</span>
-        </div>
-      </div>
+      <DataTable
+        class="elder-table"
+        :columns="columns"
+        :data="tableRows"
+        :loading="loading"
+        :pagination="{ ...pagination, pageSizes: [15, 20, 50], layout: 'sizes, total, prev, pager, next, jumper' }"
+        :actions-width="172"
+        :table-height="'calc(100% - 52px)'"
+        @page-change="page.onPageChange"
+      >
+        <template #actions="{ row }">
+          <el-button link type="primary" class="table-link" @click="openEdit(row)">编辑</el-button>
+          <el-button link type="danger" class="table-link delete-link" @click="remove(row)">删除</el-button>
+        </template>
+      </DataTable>
     </section>
 
     <FormDialog
@@ -338,15 +263,19 @@ onMounted(async () => {
 
 <style lang="scss" scoped>
 .elder-page {
+  display: flex;
+  min-width: 0;
   min-height: 100%;
   padding: 20px;
   background: var(--c-bg);
 }
 
 .elder-panel {
-  width: calc(100vw - 248px);
-  min-width: 1200px;
-  height: 944px;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: calc(100vh - var(--h-header) - var(--h-tabs) - 72px);
   padding: 20px;
   background: #fff;
   border-radius: 8px;
@@ -355,23 +284,29 @@ onMounted(async () => {
 
 .filter-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  height: 32px;
+  gap: 12px 28px;
+  min-height: 32px;
 }
 
 .filter-item {
   display: flex;
   align-items: center;
-  margin-right: 62px;
+  min-width: 0;
+  margin-right: 0;
 }
 
 .filter-label {
-  width: 28px;
+  flex: 0 0 auto;
+  min-width: max-content;
   margin-right: 10px;
   color: #364560;
   font-size: 14px;
   line-height: 32px;
   text-align: right;
+  white-space: nowrap;
+  word-break: keep-all;
 }
 
 .filter-control {
@@ -380,38 +315,19 @@ onMounted(async () => {
 }
 
 .query-button {
-  width: 60px;
+  min-width: 72px;
   height: 32px;
-  margin-left: -8px;
+  margin-left: 0;
   padding: 0;
   border: none;
-  border-radius: 4px;
+  border-radius: var(--radius-control);
   background: #2f54eb;
   font-size: 14px;
 }
 
 .action-buttons {
-  display: flex;
   gap: 10px;
   margin-left: auto;
-}
-
-.top-button {
-  height: 32px;
-  padding: 0;
-  border: none;
-  border-radius: 4px;
-  background: #2f54eb;
-  font-size: 14px;
-}
-
-.add-button,
-.export-button {
-  width: 70px;
-}
-
-.import-button {
-  width: 80px;
 }
 
 .button-caret {
@@ -419,164 +335,90 @@ onMounted(async () => {
   font-size: 14px;
 }
 
-.table-wrap {
-  width: 1632px;
-  height: 784px;
-  margin-top: 20px;
-}
-
 .elder-table {
-  width: 1632px;
-  table-layout: fixed;
-  border-spacing: 0;
-  border-collapse: collapse;
+  flex: 1;
+  width: 100%;
+  min-width: 0;
+  margin-top: 20px;
   color: #364560;
   font-size: 14px;
 }
 
-.elder-table th {
-  height: 49px;
-  padding: 0 20px;
-  border-bottom: 1px solid #ebeef5;
-  background: #fff;
+.table-link {
+  padding: 0;
+  font-size: 14px;
+}
+
+.delete-link {
+  margin-left: 20px;
+}
+
+:deep(.elder-table .el-table) {
+  --el-table-header-bg-color: #fff;
+  --el-table-row-hover-bg-color: #f7f8fa;
+  --el-table-tr-bg-color: #fff;
+  --el-table-border-color: #e5e6eb;
+}
+
+:deep(.elder-table .el-table .el-table__cell) {
+  border-bottom: none;
+}
+
+:deep(.elder-table .el-table th.el-table__cell) {
   color: #1e273a;
   font-weight: 600;
-  line-height: 49px;
-  text-align: left;
+  background: #fff;
 }
 
-.elder-table td {
-  height: 49px;
+:deep(.elder-table .el-table th.el-table__cell .cell),
+:deep(.elder-table .el-table td.el-table__cell .cell) {
   padding: 0 20px;
-  overflow: hidden;
   line-height: 49px;
-  text-align: left;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
-.elder-table tbody tr:nth-child(odd) td {
+:deep(.elder-table .el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell) {
   background: #f7f8fa;
 }
 
-.elder-table tbody tr:nth-child(even) td {
-  background: #fff;
+:deep(.elder-table .el-table__inner-wrapper::before) {
+  height: 0;
 }
 
-.link {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  font: inherit;
-  line-height: 49px;
-  cursor: pointer;
-}
-
-.link + .link {
-  margin-left: 20px;
-}
-
-.link.edit {
-  color: #2f54eb;
-}
-
-.link.delete {
-  color: #ff3b4a;
-}
-
-.pager {
+:deep(.elder-table .pagination-wrap) {
+  min-height: 56px;
+  padding: 14px 0 0;
   display: flex;
+  justify-content: flex-end;
   align-items: center;
-  justify-content: space-between;
-  height: 28px;
-  margin-top: 27px;
-  color: #364560;
+}
+
+:deep(.elder-table .el-pagination) {
+  width: 100%;
   font-size: 14px;
+  color: #364560;
 }
 
-.pager-left,
-.pager-right {
-  display: flex;
-  align-items: center;
+:deep(.elder-table .el-pagination__total) {
+  margin-right: auto;
 }
 
-.pager-left {
-  gap: 7px;
-}
-
-.page-size {
-  width: 60px;
+:deep(.elder-table .el-pager li),
+:deep(.elder-table .btn-prev),
+:deep(.elder-table .btn-next) {
+  min-width: 40px;
   height: 28px;
-}
-
-.total {
-  margin-left: 20px;
-}
-
-.pager-right {
-  gap: 24px;
-}
-
-.pager-num,
-.pager-arrow {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 16px;
-  height: 28px;
-  padding: 0;
-  border: 0;
   background: transparent;
   color: #364560;
-  font: inherit;
-  cursor: pointer;
 }
 
-.pager-num.active {
-  color: #2f54eb;
-}
-
-.pager-num.ellipsis {
-  cursor: default;
-}
-
-.pager-arrow {
-  position: relative;
-  width: 16px;
-}
-
-.pager-arrow::before {
-  width: 8px;
-  height: 8px;
-  border-top: 2px solid currentColor;
-  border-right: 2px solid currentColor;
-  content: '';
-}
-
-.pager-arrow.prev {
-  color: #c9cdd4;
-}
-
-.pager-arrow.prev::before {
-  transform: rotate(-135deg);
-}
-
-.pager-arrow.next::before {
-  transform: rotate(45deg);
-}
-
-.goto-label {
-  margin-left: 8px;
-}
-
-.goto-input {
+:deep(.elder-table .el-pagination .el-select),
+:deep(.elder-table .el-pagination__editor.el-input) {
   width: 60px;
-  height: 28px;
 }
 
 :deep(.el-input__wrapper) {
   min-height: 32px;
-  border-radius: 0;
+  border-radius: var(--radius-control);
   box-shadow: 0 0 0 1px #dcdfe6 inset;
 }
 
@@ -594,16 +436,10 @@ onMounted(async () => {
   color: #c9cdd4;
 }
 
-:deep(.page-size .el-input__wrapper),
-:deep(.goto-input .el-input__wrapper) {
-  min-height: 28px;
-  height: 28px;
-  padding: 0 10px;
-}
-
-:deep(.page-size .el-input__inner),
-:deep(.goto-input .el-input__inner) {
-  color: #364560;
-  font-size: 14px;
+@media (max-width: 1360px) {
+  .action-buttons {
+    width: 100%;
+    margin-left: auto;
+  }
 }
 </style>

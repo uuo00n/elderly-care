@@ -157,6 +157,7 @@ onMounted(async () => {
     <FilterBar
       :fields="filterFields"
       :model-value="filters"
+      surface="boxed"
       @update:model-value="(v) => Object.assign(filters, v)"
       @search="page.search"
       @reset="page.reset"
@@ -211,6 +212,7 @@ onMounted(async () => {
   display: flex;
   flex-direction: column;
   gap: 16px;
+  min-width: 0;
   padding: 16px 20px 24px;
   background: var(--c-bg);
   min-height: 100%;
@@ -220,9 +222,16 @@ onMounted(async () => {
 
 .toolbar {
   display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
   padding: 12px 20px;
   background: var(--c-bg-elevated);
-  border-radius: var(--radius-sm);
+  border-radius: var(--radius-lg);
+}
+
+.staff-page :deep(.filter-bar),
+.staff-page :deep(.data-table) {
+  min-width: 0;
 }
 </style>

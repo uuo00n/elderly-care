@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { ArrowDown } from '@element-plus/icons-vue'
+import { ArrowDown, Plus } from '@element-plus/icons-vue'
 import FilterBar from '@/components/common/FilterBar.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import FormDialog from '@/components/common/FormDialog.vue'
@@ -128,10 +128,10 @@ onMounted(async () => {
         @search="page.search"
       >
         <template #extra>
-          <div class="action-buttons">
-            <el-button class="add-button" type="primary" @click="openCreate">添加床位</el-button>
+          <div class="action-buttons page-actions">
+            <el-button type="primary" :icon="Plus" @click="openCreate">添加床位</el-button>
             <el-dropdown trigger="click" @command="onBatchCommand">
-              <el-button class="batch-button" type="primary">
+              <el-button type="primary" :icon="Plus">
                 批量添加<el-icon class="batch-icon"><ArrowDown /></el-icon>
               </el-button>
               <template #dropdown>
@@ -178,50 +178,29 @@ onMounted(async () => {
 
 <style lang="scss" scoped>
 .bed-management {
+  display: flex;
+  min-width: 0;
   box-sizing: border-box;
-  height: calc(100vh - var(--h-header) - var(--h-tabs));
+  min-height: calc(100vh - var(--h-header) - var(--h-tabs));
   padding: 20px;
   background: #f2f3f5;
 }
 
 .bed-panel {
   position: relative;
-  height: 100%;
-  min-height: 944px;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: calc(100vh - var(--h-header) - var(--h-tabs) - 72px);
   padding: 20px;
   background: #fff;
   border-radius: 10px;
   box-shadow: 0 4px 8px rgba(38, 43, 51, 0.08);
 }
 
-.bed-filter-bar {
-  height: 32px;
-  padding: 0;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-}
-
 .action-buttons {
-  display: flex;
-  gap: 20px;
-  margin-left: auto;
-}
-
-.add-button,
-.batch-button {
-  height: 32px;
-  padding: 0;
-  border-radius: 2px;
-  font-size: 14px;
-}
-
-.add-button {
-  width: 90px;
-}
-
-.batch-button {
-  width: 100px;
+  gap: 12px;
 }
 
 .batch-icon {
@@ -230,7 +209,9 @@ onMounted(async () => {
 }
 
 .bed-table {
+  flex: 1;
   width: 100%;
+  min-width: 0;
   margin-top: 20px;
   font-size: 14px;
   color: #1e273a;
@@ -246,64 +227,17 @@ onMounted(async () => {
 }
 
 .bed-table :deep(.pagination-wrap) {
-  position: absolute;
-  right: 20px;
-  bottom: 33px;
-  left: 20px;
   height: 28px;
   display: flex;
   align-items: center;
-  padding: 0;
+  padding: 14px 0 0;
 }
 
-.bed-filter-bar :deep(.field) {
-  height: 32px;
-  gap: 10px;
-}
-
-.bed-filter-bar :deep(.field:nth-child(1)),
-.bed-filter-bar :deep(.field:nth-child(2)) {
-  margin-right: 80px;
-}
-
-.bed-filter-bar :deep(.field:nth-child(3)) {
-  margin-right: 39px;
-}
-
-.bed-filter-bar :deep(.label) {
-  color: #364560;
-  font-size: 14px;
-  line-height: 32px;
-}
-
-.bed-filter-bar :deep(.actions) {
-  margin-left: 0;
-}
-
-.bed-filter-bar :deep(.actions > .el-button) {
-  width: 60px;
-  height: 32px;
-  padding: 0;
-  border-radius: 2px;
-  font-size: 14px;
-}
-
-.bed-filter-bar :deep(.el-select) {
-  width: 200px !important;
-}
-
-.bed-filter-bar :deep(.el-select__wrapper),
-.bed-filter-bar :deep(.el-input__wrapper),
 .bed-dialog .el-select__wrapper,
 .bed-dialog .el-input__wrapper {
   min-height: 32px;
-  border-radius: 2px;
+  border-radius: var(--radius-control);
   box-shadow: 0 0 0 1px #dcdfe6 inset;
-}
-
-.bed-filter-bar :deep(.el-select__placeholder),
-.bed-filter-bar :deep(.el-input__inner::placeholder) {
-  color: #c9cdd4;
 }
 
 :deep(.el-table) {
@@ -380,6 +314,16 @@ onMounted(async () => {
 .bed-table :deep(.el-pagination__editor.el-input) {
   width: 60px;
 }
+
+@media (max-width: 1180px) {
+  .bed-filter-bar {
+    height: auto;
+  }
+
+  .bed-filter-bar :deep(.extra-actions) {
+    width: 100%;
+  }
+}
 </style>
 
 <style lang="scss">
@@ -437,7 +381,7 @@ onMounted(async () => {
   .el-select__wrapper,
   .el-input__wrapper {
     min-height: 32px;
-    border-radius: 2px;
+    border-radius: var(--radius-control);
     box-shadow: 0 0 0 1px #dcdfe6 inset;
   }
 
@@ -450,10 +394,10 @@ onMounted(async () => {
 
   .dialog-cancel,
   .dialog-save {
-    width: 60px;
+    min-width: 72px;
     height: 32px;
     padding: 0;
-    border-radius: 2px;
+    border-radius: var(--radius-control);
     font-size: 14px;
   }
 
