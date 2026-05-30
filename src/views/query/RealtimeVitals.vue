@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
 import { Refresh, Search, Setting } from '@element-plus/icons-vue'
+import FloorPlanMap from '@/components/common/FloorPlanMap.vue'
+import TrackDialog from '@/components/common/TrackDialog.vue'
 import { fetchDicts } from '@/api/dict'
 import { queryApi } from '@/api/query'
 
@@ -13,6 +15,22 @@ const filters = reactive({ ...defaults })
 const title = computed(() => `${filters.building}1栋 - ${filters.floor} 楼  全景视图`)
 const markers = computed(() => [...(data.value.markers || []), ...(data.value.environments || []).map((item) => ({ ...item, type: 'environment' }))])
 const hasMarkers = computed(() => markers.value.length > 0)
+
+const track = reactive({ visible: false, row: null })
+
+function onMarkerClick(m) {
+  if (!m || m.type === 'environment') return
+  track.row = m
+  track.visible = true
+}
+
+function fetchTrack() {
+  return queryApi.track({
+    personId: track.row?.id,
+    name: track.row?.name,
+    trackSource: filters.source,
+  })
+}
 
 async function loadDicts() {
   const res = await fetchDicts(['building', 'floor'])
@@ -95,28 +113,24 @@ onMounted(async () => {
         </div>
       </div>
 
-      <div class="panorama-box" :class="{ empty: !hasMarkers }">
-        <template v-if="hasMarkers">
-          <div class="floor-shell">
-            <div class="room-grid">
-              <div v-for="room in 10" :key="room" class="room-cell">{{ 100 + room }}</div>
-            </div>
-            <button
-              v-for="item in markers"
-              :key="item.id"
-              class="map-marker"
-              :class="[item.type, item.status]"
-              :style="{ left: `${item.x}%`, top: `${item.y}%` }"
-              :title="item.name || item.label"
-            >
-              <span class="marker-dot"></span>
-              <span class="marker-label">{{ item.name || item.label }}</span>
-            </button>
-          </div>
-        </template>
-        <el-empty v-else description="暂无全景定位数据" />
+      <div class="panorama-box">
+        <FloorPlanMap
+          class="floor-map"
+          :markers="markers"
+          :floor="Number(filters.floor)"
+          @marker-click="onMarkerClick"
+        />
+        <el-empty v-if="!hasMarkers" class="map-empty" description="暂无全景定位数据" />
       </div>
     </section>
+
+    <TrackDialog
+      v-model="track.visible"
+      :title="`${track.row?.name || ''}行动轨迹`"
+      :person-id="track.row?.id"
+      :fetcher="fetchTrack"
+      width="860px"
+    />
   </div>
 </template>
 
@@ -253,6 +267,19 @@ h2 {
 }
 .panorama-box.empty {
   background: #f2f3f5;
+}
+.floor-map {
+  position: absolute;
+  inset: 0;
+}
+.map-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(242, 243, 245, 0.7);
+  pointer-events: none;
 }
 .floor-shell {
   position: relative;
