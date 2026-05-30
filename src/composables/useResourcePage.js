@@ -3,6 +3,7 @@
 
 import { reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { clampPageSize } from '@/api/backend'
 
 export function useResourcePage(options = {}) {
   const {
@@ -29,19 +30,21 @@ export function useResourcePage(options = {}) {
     if (!api?.list) return
     loading.value = true
     try {
+      pagination.size = clampPageSize(pagination.size, pageSize)
       const query = transformQuery({
         ...filters,
         page: pagination.page,
-        size: pagination.size,
+        pageSize: pagination.size,
         sort: sort.prop,
         order: sort.order,
       })
       const res = await api.list(query)
-      const items = Array.isArray(res) ? res : res?.items || res?.list || []
+      const items = Array.isArray(res) ? res : res?.records || res?.items || res?.list || []
       const tot = Array.isArray(res) ? items.length : res?.total ?? items.length
       list.value = items
       total.value = tot
       pagination.total = tot
+      if (res?.current) pagination.page = Number(res.current) || 1
     } finally {
       loading.value = false
     }
@@ -61,8 +64,8 @@ export function useResourcePage(options = {}) {
   }
 
   function onPageChange({ page, size }) {
-    pagination.page = page
-    pagination.size = size
+    pagination.page = Number(page) || 1
+    pagination.size = clampPageSize(size, pageSize)
     load()
   }
 

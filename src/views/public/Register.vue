@@ -53,7 +53,9 @@ async function onSubmit() {
     await auth.register({
       username: form.username,
       password: form.password,
+      confirmPassword: form.confirmPassword,
       phone: form.phone,
+      type: 3,
     })
     ElMessage.success('注册成功，请登录')
     router.replace('/login')

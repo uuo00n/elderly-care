@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import request from '@/api/request'
+import { login as loginApi, logout as logoutApi, register as registerApi } from '@/api/auth'
 import { storage } from '@/utils/storage'
 
 export const useAuthStore = defineStore(
@@ -13,23 +13,23 @@ export const useAuthStore = defineStore(
     const isLogged = computed(() => !!token.value)
 
     async function login(form) {
-      const data = await request.post('/api/auth/login', form)
+      const data = await loginApi(form)
       token.value = data.token
-      user.value = data.user
-      role.value = data.role || data.user?.role
+      user.value = data.userVO || data.user || null
+      role.value = data.role || data.userVO?.role || data.userVO?.roles?.[0] || data.user?.role
       storage.set('token', data.token)
-      storage.set('user', data.user)
+      storage.set('user', user.value)
       storage.set('role', role.value)
       return data
     }
 
     async function register(form) {
-      return request.post('/api/auth/register', form)
+      return registerApi(form)
     }
 
     async function logout() {
       try {
-        await request.post('/api/auth/logout', {})
+        await logoutApi()
       } catch {
         /* ignore */
       }
