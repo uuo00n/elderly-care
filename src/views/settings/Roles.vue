@@ -7,6 +7,7 @@ import DataTable from '@/components/common/DataTable.vue'
 import FormDialog from '@/components/common/FormDialog.vue'
 import { useResourcePage } from '@/composables/useResourcePage'
 import { settingPermissionApi, settingRoleApi } from '@/api/settings'
+import { exportCsv } from '@/utils/exportCsv'
 
 const statusOptions = [
   { value: 'enabled', label: '启用' },
@@ -23,7 +24,7 @@ const defaultForm = {
 }
 
 const page = useResourcePage({ api: settingRoleApi, defaultFilters, defaultForm, pageSize: 10 })
-const { loading, list, total, filters, pagination, dialog, form } = page
+const { loading, list, filters, pagination, dialog, form } = page
 const permissionLoading = ref(false)
 const permissionSaving = ref(false)
 const permissionVisible = ref(false)
@@ -141,7 +142,15 @@ async function savePermissions() {
 }
 
 function onExport() {
-  ElMessage.success(`已导出 ${total.value} 条角色数据（演示）`)
+  exportCsv('角色列表', [
+    { prop: 'code', label: '角色编码' },
+    { prop: 'name', label: '角色名称' },
+    { prop: 'memberCount', label: '用户数' },
+    { prop: 'permissionCount', label: '权限数' },
+    { prop: 'status', label: '状态', formatter: (v) => (v === 'enabled' ? '启用' : '停用') },
+    { prop: 'description', label: '角色说明' },
+    { prop: 'createdAt', label: '创建时间' },
+  ], list.value)
 }
 
 onMounted(page.load)

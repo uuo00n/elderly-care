@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Close, Download, Search, Refresh, Select } from '@element-plus/icons-vue'
 import { warningApi } from '@/api/warning'
+import { exportCsv } from '@/utils/exportCsv'
 
 const loading = ref(false)
 const resolving = ref(false)
@@ -136,7 +137,18 @@ async function remove(row) {
 }
 
 function exportRows() {
-  ElMessage.success(`已导出 ${pagination.total} 条告警历史（演示）`)
+  exportCsv('告警历史', [
+    { prop: 'type', label: '告警类型' },
+    { prop: 'subtype', label: '告警子类型' },
+    { prop: 'person', label: '涉事人员' },
+    { prop: 'room', label: '涉事房间' },
+    { prop: 'deviceType', label: '设备类型' },
+    { prop: 'message', label: '告警消息' },
+    { prop: 'alarmTime', label: '告警时间' },
+    { prop: 'handler', label: '处理人' },
+    { prop: 'remark', label: '处理备注' },
+    { prop: 'source', label: '消息来源' },
+  ], list.value)
 }
 
 onMounted(loadHistory)

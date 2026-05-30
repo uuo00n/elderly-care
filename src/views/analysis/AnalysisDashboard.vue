@@ -11,6 +11,7 @@ import { analysisApi } from '@/api/analysis'
 import FilterBar from '@/components/common/FilterBar.vue'
 import StatsCards from '@/components/common/StatsCards.vue'
 import DataTable from '@/components/common/DataTable.vue'
+import { exportCsv } from '@/utils/exportCsv'
 
 use([CanvasRenderer, LineChart, BarChart, PieChart, GridComponent, LegendComponent, TooltipComponent])
 
@@ -118,7 +119,12 @@ async function refresh() {
 }
 
 function exportRows() {
-  ElMessage.success(`已导出 ${pagination.total} 条${pageTitle.value}明细（演示）`)
+  const cols = columns.value.map((c) => {
+    if (c.prop === 'status') return { ...c, formatter: (v) => (v === 'warning' ? '异常' : '正常') }
+    if (c.prop === 'riskLevel') return { ...c, formatter: (v) => `${v}风险` }
+    return c
+  })
+  exportCsv(`${pageTitle.value}明细`, cols, rows.value)
 }
 
 function onPageChange({ page, size }) {

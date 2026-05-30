@@ -8,6 +8,7 @@ import FormDialog from '@/components/common/FormDialog.vue'
 import { useResourcePage } from '@/composables/useResourcePage'
 import { fetchDicts } from '@/api/dict'
 import { settingRoleApi, settingUserApi } from '@/api/settings'
+import { exportCsv } from '@/utils/exportCsv'
 
 const roleOptions = ref([])
 const dicts = reactive({ department: [] })
@@ -29,7 +30,7 @@ const defaultForm = {
 }
 
 const page = useResourcePage({ api: settingUserApi, defaultFilters, defaultForm, pageSize: 10 })
-const { loading, list, total, selection, filters, pagination, dialog, form } = page
+const { loading, list, selection, filters, pagination, dialog, form } = page
 
 const filterFields = computed(() => [
   { prop: 'keyword', label: '关键字', placeholder: '用户名/姓名/电话' },
@@ -95,7 +96,16 @@ async function onRemove(row) {
 }
 
 function onExport() {
-  ElMessage.success(`已导出 ${total.value} 条用户数据（演示）`)
+  exportCsv('用户列表', [
+    { prop: 'username', label: '用户名' },
+    { prop: 'name', label: '姓名' },
+    { prop: 'phone', label: '联系电话' },
+    { prop: 'department', label: '部门', formatter: (v) => labelOf(dicts.department, v) },
+    { prop: 'roles', label: '角色', formatter: (v) => (v || []).map(roleLabel).join(' / ') },
+    { prop: 'status', label: '状态', formatter: (v) => (v === 'enabled' ? '启用' : '停用') },
+    { prop: 'lastLoginAt', label: '最近登录时间' },
+    { prop: 'createdAt', label: '创建时间' },
+  ], list.value)
 }
 
 onMounted(async () => {

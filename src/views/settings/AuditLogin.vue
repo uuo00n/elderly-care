@@ -1,10 +1,10 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
 import { Download } from '@element-plus/icons-vue'
 import FilterBar from '@/components/common/FilterBar.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import { settingAuditApi } from '@/api/settings'
+import { exportCsv } from '@/utils/exportCsv'
 
 const loading = ref(false)
 const list = ref([])
@@ -69,7 +69,16 @@ function onPageChange({ page, size }) {
 }
 
 function exportRows() {
-  ElMessage.success(`已导出 ${pagination.total} 条登录审计记录（演示）`)
+  exportCsv('登录审计', [
+    { prop: 'username', label: '用户名' },
+    { prop: 'name', label: '姓名' },
+    { prop: 'department', label: '部门' },
+    { prop: 'ip', label: '登录IP' },
+    { prop: 'device', label: '设备/浏览器' },
+    { prop: 'result', label: '结果', formatter: (v) => (v === 'success' ? '成功' : '失败') },
+    { prop: 'message', label: '说明' },
+    { prop: 'loginAt', label: '登录时间' },
+  ], list.value)
 }
 
 function openDetail(row) {

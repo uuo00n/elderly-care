@@ -1,10 +1,10 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage } from 'element-plus'
 import { Download } from '@element-plus/icons-vue'
 import FilterBar from '@/components/common/FilterBar.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import { settingAuditApi } from '@/api/settings'
+import { exportCsv } from '@/utils/exportCsv'
 
 const loading = ref(false)
 const list = ref([])
@@ -73,7 +73,16 @@ function onPageChange({ page, size }) {
 }
 
 function exportRows() {
-  ElMessage.success(`已导出 ${pagination.total} 条系统操作审计记录（演示）`)
+  exportCsv('操作审计', [
+    { prop: 'operator', label: '操作人' },
+    { prop: 'module', label: '模块' },
+    { prop: 'action', label: '动作' },
+    { prop: 'target', label: '操作对象' },
+    { prop: 'ip', label: '操作IP' },
+    { prop: 'result', label: '结果', formatter: (v) => (v === 'success' ? '成功' : '失败') },
+    { prop: 'detail', label: '详情' },
+    { prop: 'operatedAt', label: '操作时间' },
+  ], list.value)
 }
 
 function openDetail(row) {
