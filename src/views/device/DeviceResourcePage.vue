@@ -1,10 +1,11 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { Delete, Download, Plus, Upload } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import FilterBar from '@/components/common/FilterBar.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import FormDialog from '@/components/common/FormDialog.vue'
+import BindRoomDialog from '@/components/common/BindRoomDialog.vue'
 import { fetchDict } from '@/api/dict'
 import { deviceResourceApi } from '@/api/device'
 import { useResourcePage } from '@/composables/useResourcePage'
@@ -58,17 +59,23 @@ const filterFields = computed(() => [
   { label: '在线状态', prop: 'onlineStatus', type: 'select', options: onlineOptions.value, placeholder: '全部', width: 180 },
 ])
 
-const columns = computed(() => [
-  { prop: 'deviceNo', label: '设备编号', minWidth: 150, align: 'center' },
-  { prop: 'sn', label: '设备SN', minWidth: 160, align: 'center' },
-  { prop: 'deviceName', label: '设备名称', minWidth: 140, align: 'center' },
-  { prop: 'model', label: '设备型号', minWidth: 120, align: 'center' },
-  { prop: 'location', label: '安装位置', minWidth: 120, align: 'center' },
-  { prop: 'installDate', label: '安装日期', minWidth: 120, align: 'center' },
-  { prop: 'onlineStatus', label: '在线状态', minWidth: 100, align: 'center', slot: 'status' },
-  { prop: 'battery', label: '当前电量', minWidth: 100, align: 'center', slot: 'battery' },
-  { prop: 'metric', label: metricLabel.value, minWidth: 180, align: 'center' },
-])
+const columns = computed(() => {
+  const cols = [
+    { prop: 'deviceNo', label: '设备编号', minWidth: 150, align: 'center' },
+    { prop: 'sn', label: '设备SN', minWidth: 160, align: 'center' },
+    { prop: 'deviceName', label: '设备名称', minWidth: 140, align: 'center' },
+    { prop: 'model', label: '设备型号', minWidth: 120, align: 'center' },
+    { prop: 'location', label: '安装位置', minWidth: 120, align: 'center' },
+    { prop: 'installDate', label: '安装日期', minWidth: 120, align: 'center' },
+    { prop: 'onlineStatus', label: '在线状态', minWidth: 100, align: 'center', slot: 'status' },
+    { prop: 'battery', label: '当前电量', minWidth: 100, align: 'center', slot: 'battery' },
+  ]
+  if (api.supportsBinding) {
+    cols.push({ prop: 'bindStatus', label: '绑定状态', minWidth: 110, align: 'center', slot: 'bind' })
+  }
+  cols.push({ prop: 'metric', label: metricLabel.value, minWidth: 180, align: 'center' })
+  return cols
+})
 
 const formFields = computed(() => [
   { prop: 'deviceNo', label: '设备编号' },
@@ -117,15 +124,33 @@ async function batchRemove() {
   await page.batchRemove()
 }
 
-async function importRows() {
-  const res = await api.import?.({ count: 3 })
-  ElMessage.success(`导入成功${res?.imported ? `，新增 ${res.imported} 条` : ''}`)
-  await page.load()
+// 设备资源暂无后端批量导入/导出端点
+function importRows() {
+  ElMessage.info('设备资源暂不支持批量导入')
 }
 
-async function exportRows() {
-  const res = await api.export?.({ ...filters })
-  ElMessage.success(`导出成功${res?.exported != null ? `，共 ${res.exported} 条` : ''}`)
+function exportRows() {
+  ElMessage.info('设备资源暂不支持批量导出')
+}
+
+// 绑定 / 解绑房间
+const bindVisible = ref(false)
+const bindRow = ref(null)
+
+function openBind(row) {
+  bindRow.value = row
+  bindVisible.value = true
+}
+
+async function unbindRoom(row) {
+  await ElMessageBox.confirm(`确认解绑设备 ${row.deviceNo} 的房间？`, '解绑', {
+    type: 'warning',
+    confirmButtonText: '解绑',
+    cancelButtonText: '取消',
+  })
+  await api.unbindRoom(row.id)
+  ElMessage.success('解绑成功')
+  await page.load()
 }
 
 onMounted(async () => {
@@ -160,7 +185,7 @@ onMounted(async () => {
         :loading="loading"
         :pagination="pagination"
         selectable
-        :actions-width="150"
+        :actions-width="220"
         @page-change="page.onPageChange"
         @sort="page.onSortChange"
         @selection-change="(rows) => (page.selection.value = rows)"
@@ -177,8 +202,17 @@ onMounted(async () => {
             {{ row.battery }}%
           </span>
         </template>
+        <template #bind="{ row }">
+          <el-tag :type="row.bindStatus === 'bound' ? 'success' : 'info'" effect="light">
+            {{ row.bindStatus === 'bound' ? '已绑定' : '未绑定' }}
+          </el-tag>
+        </template>
         <template #actions="{ row }">
           <el-button link type="primary" @click="page.openEdit(row)">编辑</el-button>
+          <template v-if="api.supportsBinding">
+            <el-button v-if="row.bindStatus !== 'bound'" link type="primary" @click="openBind(row)">绑定房间</el-button>
+            <el-button v-else link type="warning" @click="unbindRoom(row)">解绑</el-button>
+          </template>
           <el-button link type="danger" @click="remove(row)">删除</el-button>
         </template>
       </DataTable>
@@ -194,6 +228,13 @@ onMounted(async () => {
       width="640px"
       label-width="96px"
       @submit="save"
+    />
+
+    <BindRoomDialog
+      v-model="bindVisible"
+      :device-id="bindRow?.id"
+      :bind-fn="api.bindRoom"
+      @success="page.load"
     />
   </div>
 </template>

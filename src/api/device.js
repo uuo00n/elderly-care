@@ -139,16 +139,42 @@ export function removeDevice(type, id) {
   return request.delete(`${endpoint(type)}/${id}`)
 }
 
-export function batchRemoveDevice() {
-  return Promise.resolve()
+export function batchRemoveDevice(type, ids = []) {
+  return Promise.all((ids || []).map((id) => removeDevice(type, id)))
 }
 
-export function importDevices() {
-  return Promise.resolve({ imported: 0 })
+// 各设备类型的房间绑定/解绑端点（来自原仓库契约；手环为“使用人”绑定，见 wearableApi）
+const roomBindConfig = {
+  'environment-sensors': {
+    bind: (deviceId, roomId) => request.post('/environment-device/bind-room', { deviceId, roomId }),
+    unbind: (deviceId) => request.post(`/environment-device/${deviceId}/unbind-room`),
+  },
+  'fall-detection': {
+    bind: (deviceId, roomId) => request.post('/radar-devices/bind', { deviceId, roomId }),
+    unbind: (deviceId) => request.post('/radar-devices/unbind', { deviceId }),
+  },
+  'location-sensors': {
+    // AOA 无独立绑定端点：通过更新设备 roomId 完成绑定
+    bind: (deviceId, roomId) => request.put('/aoa-device', { deviceId, roomId }),
+    unbind: (deviceId) => request.post('/aoa-device/unbind', { deviceId }),
+  },
+  bindings: {
+    // 蓝牙网关无独立绑定端点：通过更新设备 roomId 完成绑定
+    bind: (deviceId, roomId) => request.put('/bluetooth-gateway', { deviceId, roomId }),
+    unbind: (deviceId) => request.post('/bluetooth-gateway/unbind', { deviceId }),
+  },
 }
 
-export function exportDevices() {
-  return Promise.resolve({ exported: 0 })
+export function supportsRoomBinding(type) {
+  return !!roomBindConfig[type]
+}
+
+export function bindDeviceRoom(type, deviceId, roomId) {
+  return roomBindConfig[type]?.bind(deviceId, roomId) ?? Promise.resolve()
+}
+
+export function unbindDeviceRoom(type, deviceId) {
+  return roomBindConfig[type]?.unbind(deviceId) ?? Promise.resolve()
 }
 
 export const wearableApi = {
@@ -166,8 +192,9 @@ export function deviceResourceApi(type) {
     create: (payload) => createDevice(type, payload),
     update: (payload) => updateDevice(type, payload),
     remove: (id) => removeDevice(type, id),
-    batchRemove: batchRemoveDevice,
-    import: importDevices,
-    export: exportDevices,
+    batchRemove: (ids) => batchRemoveDevice(type, ids),
+    bindRoom: (deviceId, roomId) => bindDeviceRoom(type, deviceId, roomId),
+    unbindRoom: (deviceId) => unbindDeviceRoom(type, deviceId),
+    supportsBinding: supportsRoomBinding(type),
   }
 }
