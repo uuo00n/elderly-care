@@ -20,7 +20,10 @@ instance.interceptors.request.use((config) => {
 })
 
 instance.interceptors.response.use(
-  (resp) => unwrap(resp.data, resp.config),
+  (resp) => {
+    if (resp.config?.responseType === 'blob') return resp.data
+    return unwrap(resp.data, resp.config)
+  },
   (error) => {
     const msg = error?.response?.data?.message || error?.message || '网络异常'
     ElMessage.error(msg)
@@ -46,10 +49,11 @@ function unwrap(payload, config) {
 // 暴露主调用入口；mock 与 axios 通用
 function request(config) {
   if (useMock) {
-    const url = (config.url || '').replace(/^\/+/, '/').replace(/^\/api/, '/api')
+    const rawUrl = config.url || ''
+    const url = rawUrl.startsWith('/api') ? rawUrl : `/api${rawUrl.startsWith('/') ? '' : '/'}${rawUrl}`
     return mockRequest({
       method: (config.method || 'GET').toUpperCase(),
-      url: url.startsWith('/api') ? url : `/api${url.startsWith('/') ? '' : '/'}${url}`,
+      url,
       params: config.params,
       data: config.data,
     }).then((resp) => unwrap(resp, config))

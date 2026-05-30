@@ -38,7 +38,7 @@ export default defineConfig(({ mode }) => {
       host: true,
       proxy: env.VITE_USE_MOCK === 'true' ? undefined : {
         '/api': {
-          target: env.VITE_API_BASE || 'http://localhost:8080',
+          target: env.API_PROXY_TARGET || 'http://localhost:8080',
           changeOrigin: true,
         },
       },

@@ -4,7 +4,11 @@ import router from './router'
 import pinia from './stores'
 
 // Element Plus 样式由 unplugin-vue-components 按需注入；
-// 仅需引入全局重置与变量
+// 函数式组件不会出现在模板里，样式需要全局补齐。
+import 'element-plus/theme-chalk/el-message.css'
+import 'element-plus/theme-chalk/el-message-box.css'
+import 'element-plus/theme-chalk/el-overlay.css'
+// 引入全局重置与变量
 import './styles/index.scss'
 
 const app = createApp(App)
