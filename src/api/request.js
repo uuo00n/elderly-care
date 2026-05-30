@@ -21,15 +21,68 @@ instance.interceptors.request.use((config) => {
 
 instance.interceptors.response.use(
   (resp) => {
-    if (resp.config?.responseType === 'blob') return resp.data
+    if (resp.config?.responseType === 'blob') return saveBlobResponse(resp)
     return unwrap(resp.data, resp.config)
   },
   (error) => {
+    const data = error?.response?.data
+    // blob 通道出错时，后端通常返回 JSON 错误体（被当作 Blob 读入）
+    if (data instanceof Blob && data.type?.includes('json')) {
+      return data.text().then((text) => {
+        const msg = safeParseMessage(text) || '请求失败'
+        ElMessage.error(msg)
+        return Promise.reject(Object.assign(new Error(msg), { config: error.config }))
+      })
+    }
     const msg = error?.response?.data?.message || error?.message || '网络异常'
     ElMessage.error(msg)
     return Promise.reject(error)
   }
 )
+
+// 下载通道：把 Blob 触发为浏览器下载；若后端改返 JSON 则视为错误透出
+function saveBlobResponse(resp) {
+  const blob = resp.data
+  if (blob instanceof Blob && blob.type?.includes('application/json')) {
+    return blob.text().then((text) => {
+      const msg = safeParseMessage(text) || '导出失败'
+      ElMessage.error(msg)
+      throw new Error(msg)
+    })
+  }
+  triggerDownload(blob, resolveFilename(resp))
+  return blob
+}
+
+function safeParseMessage(text) {
+  try {
+    return JSON.parse(text)?.message
+  } catch {
+    return ''
+  }
+}
+
+function resolveFilename(resp) {
+  const cd = resp.headers?.['content-disposition'] || resp.headers?.['Content-Disposition']
+  if (cd) {
+    const star = /filename\*=(?:UTF-8'')?([^;]+)/i.exec(cd)
+    if (star) return decodeURIComponent(star[1].replace(/["']/g, ''))
+    const plain = /filename="?([^";]+)"?/i.exec(cd)
+    if (plain) return decodeURIComponent(plain[1])
+  }
+  return resp.config?.headers?.['X-Download-Filename'] || 'download'
+}
+
+function triggerDownload(blob, filename) {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
 
 function unwrap(payload, config) {
   if (!payload || typeof payload !== 'object') return payload
