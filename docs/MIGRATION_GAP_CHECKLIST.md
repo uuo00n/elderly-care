@@ -8,6 +8,29 @@
 
 ---
 
+## ✅ 完成状态（更新于 2026-05-30）
+
+> 发现：新仓库 `api/*.js` 在迁移开始时已约 90% 对接真实后端（含字段映射）。因此工作重心是补齐 RBAC、HTTP 下载、UI 接线（导入/导出/批量/绑定/地图）与去除“演示”占位，而非重写契约。
+
+| 项 | 状态 | 说明 / commit |
+| --- | --- | --- |
+| 1. RBAC 权限体系 | ✅ 完成 | `permissions.js`/`auth`/`v-permission·v-role`/路由守卫/菜单过滤 — `feat(rbac)` |
+| 2. 实时全景楼层平面图 | ✅ 完成（**改用 Leaflet**） | 新仓库已集成 Leaflet(CRS.Simple，TrackDialog)，经确认复用而非引入 OpenLayers；新增 `FloorPlanMap.vue`，`RealtimeVitals` 替换 CSS 假网格 + 点击→轨迹 — `feat(query-map)`。基础查询页保持表格形态 |
+| 3. 导入/导出/批量 | ✅ 完成 | `ImportDialog`(含内联结果)/`BatchGenerateDialog`；老人/员工/房间接 import·export·template，床位接 batchGenerate — `feat(basic)` |
+| 4. 设备绑定 | ✅ 完成 | 手环→使用人(原已具备)；环境/雷达/AOA/网关→房间 bind·unbind + 绑定列；修复批量删除空操作 — `feat(device)` |
+| 5. HTTP 封装增强 | ✅ Blob 下载完成 | `request.js` 触发浏览器下载 + blob 通道 JSON 错误透传 — `feat(request)`。`HttpError`/按状态码跳错误页**从简**（新 UI 走内联 toast，避免回归） |
+| 6. 数据/模型层 | ✅ 完成 | VO normalizer 已内联各 `api/*.js`；per-entity store 经评估冗余，沿用 `useResourcePage` |
+| 7. utils | ✅ 按需 | 新增 `utils/exportCsv.js`；`date/deviceSort/ipLocation` 当前无消费方，未迁移 |
+| 8. 只读详情视图 | ◐ 部分 | 审计/分析/员工已有详情抽屉/查看；老人/房间/床位暂未补（`FormDialog` 已支持 readonly，可后续按需） |
+| 9. ESLint/Prettier | ⏸ 未做（可选） | 需新增配置并修复全量告警，体量较大，建议单独开 |
+| 10. config/enums 集中化 | ⏸ 未做 | 当前散落于 router meta/页面即可，复用度不足以集中 |
+| 11. 命名/环境变量 | ✅ 已核对 | 产品名全仓库一致“颐养智善智慧养老”；env 真后端 + dev 代理 `/api`→`172.22.195.26:8080` 正确 |
+| 12. 字体资源 | ⏸ 未做（可选） | 视觉还原项，按需 |
+
+**仍为占位/无后端端点（已诚实标注，未伪造）**：设备批量导入/导出（原后端无端点）；实时体征删除 `query.removeRealtime`、告警历史删除 `warning.removeHistory`、规则单项开关 `warning.toggleRule`（无对应端点，前端态）；角色增删改（RBAC 由代码预置，前端本地态）。
+
+---
+
 ## P0 — 不补无法当“真系统”用
 
 ### 1. RBAC 权限体系 `[L]`
