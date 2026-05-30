@@ -1,0 +1,117 @@
+# 功能迁移差距清单（elderlycare-front → elderly-care-vue）
+
+> 目标：保留新 UI 仓库 `elderly-care-vue` 的界面与组件骨架不变，把原开发仓库 `elderlycare-front` 的真实业务功能全部迁移进来，**对接真实后端**（`172.22.195.26:8080`，`VITE_USE_MOCK=false`），按功能逐次提交。
+>
+> 指导原则：**原仓库 `src/api/*.js` 是后端契约的唯一事实来源**；只改新仓库页面的数据来源与交互，保留其 UI/组件/样式；不引入 React/recharts/three/jquery，趋势图统一用 `components/common/TrendDialog.vue`（echarts）。
+
+路径前缀：原 = `elderlycare-front/src/`，新 = `elderly-care-vue/src/`。
+
+---
+
+## P0 — 不补无法当“真系统”用
+
+### 1. RBAC 权限体系 `[L]`
+- [ ] `utils/permissions.js`：迁移 `PERMISSIONS / ROLES(1–8) / ROLE_NAMES / ROLE_PERMISSIONS / getRolePermissions / checkRole / checkPermission`（源 `utils/permissions.js`）
+- [ ] `stores/auth.js`：扩展 `permissions[] / roleId` + `hasPermission() / hasRole()`；`login()` 解析后端 token/roleId/permissions；后端未返回权限时用 `ROLE_PERMISSIONS[roleId]` 本地推导；补 `fetchUserInfo()`（`GET /api/auth/me`）
+- [ ] `directives/permission.js`：新建 `v-permission` / `v-role`，在 `main.js` 注册
+- [ ] `router/index.js`：守卫在 token 校验后增加 `requiredRoles` / `requiredPermissions` 校验
+- [ ] 路由 `meta`：按权限矩阵补 `requiredRoles` / `requiredPermissions`
+- [ ] 菜单过滤：`stores/menu.js` + `Sidebar.vue` 按 `hasRole/hasPermission` 只渲染有权项
+- 验收：非授权角色访问受限页被拦截并提示；无权限按钮/菜单自动隐藏
+
+**路由权限矩阵**（roleId：1管理员/2老人/3工作人员/4运营/5管理/6医护/7护理/8设备维护）
+
+| 路由 | requiredRoles | requiredPermissions |
+| --- | --- | --- |
+| `/workbench` | 1,3,4,5,6,7 | — |
+| `/query/realtime-vitals`、`/query/realtime-environment` | 1,3,4,5,6,7 | — |
+| `/analysis/realtime-dashboard` | 1,3,4,5,6,7 | analysis:view |
+| `/analysis/offline-dashboard` | 1,4,5 | analysis:view |
+| `/warning/rules` | 1,3,4 | warning:manage |
+| `/warning/history` | 1,3,4,5,6,7 | warning:view |
+| `/basic/room-management`、`/bed-management`、`/staff-management` | 1 | — |
+| `/basic/elder-management` | 1,3,4,5,6 | elder:view |
+| `/device/*`（5 页） | 1,4,8 | device:view |
+| `/settings/users` | 1 | user:view |
+| `/settings/roles` | 1 | role:assign |
+| `/settings/permissions` | 1 | permission:manage |
+| `/settings/audit-login`、`/audit-operations` | 1,4 | audit:view |
+
+### 2. 实时全景 / 楼层平面地图（OpenLayers） `[L]`
+- [ ] `package.json` 加回 `ol`
+- [ ] 移植 `components/FloorPlanMap.vue`（+ 必要的 `FloorPlanMapWithButtons.vue`）到 `components/common/`
+- [ ] `views/query/RealtimeVitals.vue`：真实平面图替换 CSS 假网格 + 点位 + 点击老人 → 轨迹回放（`POST /api/panorama/trajectory`）+ 体征趋势（`TrendDialog` / `POST /api/panorama/trend`）
+- [ ] `views/query/RealtimeEnvironment.vue`：同套地图 + 环境指标/趋势
+- [ ] 复用 `components/common/TrackDialog.vue` 做轨迹弹窗
+- 验收：可切楼栋/楼层、显示老人/照护/环境点位、点击查看、轨迹回放
+
+### 3. 导入 / 导出 / 批量生成 `[M]`
+- [ ] `components/common/ImportDialog.vue` + `ImportResultDialog.vue`（源 `views/basic/components/`）：模板说明 + 文件上传到真实导入端点 + 结果/错误明细
+- [ ] 批量生成弹窗（源 `BatchGenerateDialog.vue`）替换 `BedManagement.vue` 占位下拉
+- [ ] 导出用 `backend.js` 的 `downloadConfig(filename)` 走真实 blob，替换各页 `（演示）` toast
+- [ ] `composables/useResourcePage.js` 增加通用 `importRows / exportRows` 钩子
+- 验收：导入产生真实数据并展示明细；导出产出真实文件；批量生成按规则建多条床位
+
+### 4. 设备绑定 `[M]`
+- [ ] 重构 `api/device.js`：按 `type` 路由到各设备真实端点（含 `bind/unbind/status`）
+- [ ] `Wearables.vue`：手环→使用人真实绑定/解绑（源 `WearableBindUserDialog`）
+- [ ] 其余设备页（环境/雷达/定位/网关）：迁移 `BindRoomDialog`/`AoaBindRoomDialog`，`DeviceResourcePage` 增加绑定/解绑行操作 + 绑定状态列
+- 验收：各设备类型可绑定/解绑房间或使用人，列表反映绑定状态
+
+---
+
+## P1 — 健壮、好维护
+
+### 5. HTTP 封装增强 `[M]`
+- [ ] `api/request.js` 增加：`HttpError` 类、按状态码跳 `/errors/:code`、blob/arraybuffer 直通、可选全局 loading（源 `utils/http.js`），保留 mock 旁路与 401 跳转
+
+### 6. 数据/模型层 `[M]`
+- [ ] 迁移用到的 `models/*` VO normalizer（设备/告警/老人/床位/房间/员工）
+- [ ] 按需迁移按实体 Pinia store，或确认 `useResourcePage` 局部状态足够
+
+### 7. utils 能力补齐 `[S~M]`
+- [ ] `date.js`、`deviceSort.js`、`ipLocation.js`、`listFormat.js`、`constants.js`、（按需）`notify.js`/`confirm.js`
+
+### 8. 只读详情视图 `[S]`
+- [ ] 基础信息四类补只读详情（`FormDialog` 已支持 `readonly`，必要时迁移 `*DetailDialog` 排版）
+
+---
+
+## P2 — 工程化收尾
+
+### 9. 工程规范 `[S]`
+- [ ] 加回 ESLint + Prettier 配置与 `lint` / `format` 脚本
+
+### 10. 配置/枚举集中化 `[S]`
+- [ ] 按需引入 `config/`（alarm-types/icons）与 `enums/`
+
+### 11. 环境变量与命名对齐 `[S]`
+- [ ] 统一产品名（以新仓库“颐养智善”为准）；核对 env 变量
+
+### 12. 字体/视觉资源（按需）`[S]`
+- [ ] 如需视觉还原，迁移 HarmonyOS_Sans 字体
+
+---
+
+## 不迁移（已确认）
+- ❌ `react/TrendChart.jsx` + recharts + React → 用 echarts `TrendDialog`
+- ❌ `services/geminiService.ts`（原仓库未被引用，疑预研）→ 跳过
+- ✅ 分析看板：原仓库为 12 行占位，新仓库 `AnalysisDashboard.vue` 已更完整 → 仅把数据源接真实后端，不回迁占位
+
+---
+
+## API 契约对齐对照表
+
+| 新仓库 api | 原仓库来源 | 关键端点 |
+| --- | --- | --- |
+| `api/auth.js` | `api/auth.js` | `POST /api/auth/login\|register\|logout`、`GET /api/auth/me\|profile`、`PUT /api/auth/me` |
+| `api/elder.js` | `api/elder.js` | 老人分页/增删改查 |
+| `api/room.js` | `api/room.js` | 房间/楼栋 |
+| `api/bed.js` | `api/bed.js` | 床位 + 批量生成 |
+| `api/staff.js` | `api/staff.js` | 工作人员 |
+| `api/device.js` | `bracelet/environmentDevice/radarDevice/locationSensor/bluetoothGateway.js` | `*-devices/page`、`POST/PUT`、`DELETE/{id}`、`bind/unbind/status` |
+| `api/warning.js` | `api/warning.js` | `GET/PUT /api/alarm/rule`、`GET /api/alarm/message/page` |
+| `api/workbench.js` | `api/alarm.js` | `GET /api/alarm/message/{elderly\|environment\|device}`、`.../{cat}/handled`、`POST .../{id}/handle`、`POST .../view`、`GET .../unread` |
+| `api/query.js` | `api/panorama.js` | `POST /api/panorama/trajectory\|trend` + 楼层/点位查询 |
+| `api/settings.js` | `userManagement.js` + `audit.js` | 用户/角色/权限 + 登录/操作审计 |
+| `api/dict.js` | building/staff 取数 | 核对 `/building/list`、`/staff/list` 与真实后端一致 |
