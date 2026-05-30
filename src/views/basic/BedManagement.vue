@@ -4,6 +4,7 @@ import { ArrowDown, Plus } from '@element-plus/icons-vue'
 import FilterBar from '@/components/common/FilterBar.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import FormDialog from '@/components/common/FormDialog.vue'
+import BatchGenerateDialog from '@/components/common/BatchGenerateDialog.vue'
 import { useResourcePage } from '@/composables/useResourcePage'
 import { fetchDict } from '@/api/dict'
 import { bedApi } from '@/api/bed'
@@ -97,8 +98,9 @@ async function remove(row) {
   await page.remove(row, row.bedNo)
 }
 
+const batchVisible = ref(false)
 function onBatchCommand() {
-  openCreate()
+  batchVisible.value = true
 }
 
 onMounted(async () => {
@@ -173,6 +175,8 @@ onMounted(async () => {
       label-width="0"
       @submit="save"
     />
+
+    <BatchGenerateDialog v-model="batchVisible" @success="page.load" />
   </div>
 </template>
 

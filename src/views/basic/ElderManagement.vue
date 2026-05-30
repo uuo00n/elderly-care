@@ -1,9 +1,9 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { ArrowDown, Download, Plus, Search, Upload } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
 import DataTable from '@/components/common/DataTable.vue'
 import FormDialog from '@/components/common/FormDialog.vue'
+import ImportDialog from '@/components/common/ImportDialog.vue'
 import { useResourcePage } from '@/composables/useResourcePage'
 import { fetchDicts } from '@/api/dict'
 import { elderApi } from '@/api/elder'
@@ -151,12 +151,27 @@ async function remove(row) {
   await page.remove(row, row.name)
 }
 
+const importVisible = ref(false)
+const importColumns = [
+  { index: 1, name: '姓名', required: true, example: '张三' },
+  { index: 2, name: '性别', required: true, example: '男 / 女' },
+  { index: 3, name: '年龄', required: false, example: '78' },
+  { index: 4, name: '身份证号', required: true, example: '110101...' },
+  { index: 5, name: '联系电话', required: false, example: '13688889999' },
+  { index: 6, name: '楼栋', required: true, example: 'A' },
+  { index: 7, name: '楼层', required: true, example: '1' },
+  { index: 8, name: '房间号', required: true, example: '102' },
+  { index: 9, name: '床位号', required: false, example: '1' },
+  { index: 10, name: '护理评级', required: false, example: '全护理' },
+]
+
 function onImportSelect(cmd) {
-  ElMessage.info(`导入：${cmd === 'excel' ? 'Excel' : '下载模板'}（演示）`)
+  if (cmd === 'template') return elderApi.template()
+  importVisible.value = true
 }
 
 function onExport() {
-  ElMessage.success('正在导出 Excel')
+  return elderApi.export()
 }
 
 onMounted(async () => {
@@ -257,6 +272,15 @@ onMounted(async () => {
       width="720px"
       label-width="110px"
       @submit="save"
+    />
+
+    <ImportDialog
+      v-model="importVisible"
+      entity-name="老人信息"
+      :columns="importColumns"
+      :import-fn="elderApi.import"
+      :template-fn="elderApi.template"
+      @success="page.load"
     />
   </div>
 </template>

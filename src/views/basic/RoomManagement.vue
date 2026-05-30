@@ -9,6 +9,7 @@ import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Edit, Delete, MoreFilled, ArrowDown, Upload, Plus, Select, Close } from '@element-plus/icons-vue'
 import { roomApi } from '@/api/room'
+import ImportDialog from '@/components/common/ImportDialog.vue'
 
 const buildings = ref([])
 const currentBuildingCode = ref('')
@@ -201,9 +202,23 @@ function onBuildingMenu(code, key) {
   else if (key === 'remove') deleteCurrentBuilding()
 }
 
-// 导入（占位）
+// 批量导入房间
+const importVisible = ref(false)
+const importColumns = [
+  { index: 1, name: '楼栋编号', required: true, example: 'A' },
+  { index: 2, name: '楼层', required: true, example: '1' },
+  { index: 3, name: '房间号', required: true, example: '101' },
+  { index: 4, name: '房间类型', required: false, example: '标准间' },
+  { index: 5, name: '最大床位数', required: false, example: '2' },
+]
+
 function onImport(key) {
-  ElMessage.info(`导入功能开发中：${key === 'excel' ? 'Excel 文件' : '其它格式'}`)
+  if (key === 'template') return roomApi.downloadRoomTemplate()
+  importVisible.value = true
+}
+
+async function onImported() {
+  await loadBuildings(currentBuildingCode.value)
 }
 
 function selectedBuildingLabel(code) {
@@ -377,6 +392,15 @@ function selectedBuildingLabel(code) {
         <el-button type="primary" :icon="Select" @click="submitEditRoom(editing.data)">保存</el-button>
       </template>
     </el-dialog>
+
+    <ImportDialog
+      v-model="importVisible"
+      entity-name="房间"
+      :columns="importColumns"
+      :import-fn="roomApi.importRooms"
+      :template-fn="roomApi.downloadRoomTemplate"
+      @success="onImported"
+    />
   </div>
 </template>
 

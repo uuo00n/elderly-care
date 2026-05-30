@@ -1,11 +1,11 @@
 <script setup>
 import { onMounted, reactive, ref, computed } from 'vue'
-import { ElMessage } from 'element-plus'
 import { Plus, Delete, Upload, Download } from '@element-plus/icons-vue'
 import FilterBar from '@/components/common/FilterBar.vue'
 import StatsCards from '@/components/common/StatsCards.vue'
 import DataTable from '@/components/common/DataTable.vue'
 import FormDialog from '@/components/common/FormDialog.vue'
+import ImportDialog from '@/components/common/ImportDialog.vue'
 import { useResourcePage } from '@/composables/useResourcePage'
 import { fetchDicts } from '@/api/dict'
 import staffApi, { fetchStaffStats } from '@/api/staff'
@@ -50,7 +50,7 @@ const page = useResourcePage({
   defaultForm,
   pageSize: 10,
 })
-const { loading, list, total, selection, filters, pagination, dialog, form } = page
+const { loading, list, selection, filters, pagination, dialog, form } = page
 
 const filterFields = computed(() => [
   { prop: 'name', label: '姓名', placeholder: '请输入姓名' },
@@ -137,12 +137,28 @@ async function onBatchRemove() {
   await loadStats()
 }
 
+const importVisible = ref(false)
+const importColumns = [
+  { index: 1, name: '工号', required: true, example: 'S001' },
+  { index: 2, name: '姓名', required: true, example: '李护工' },
+  { index: 3, name: '性别', required: true, example: '男 / 女' },
+  { index: 4, name: '身份证号', required: true, example: '110101...' },
+  { index: 5, name: '联系电话', required: true, example: '13700000000' },
+  { index: 6, name: '部门', required: true, example: '护理部' },
+  { index: 7, name: '职位', required: true, example: '护理员' },
+  { index: 8, name: '入职日期', required: true, example: '2024-01-01' },
+]
+
 function onImport() {
-  ElMessage.info('导入功能开发中')
+  importVisible.value = true
 }
 
 function onExport() {
-  ElMessage.success(`已导出 ${total.value} 条数据（演示）`)
+  return staffApi.export()
+}
+
+async function onImported() {
+  await Promise.all([page.load(), loadStats()])
 }
 
 onMounted(async () => {
@@ -205,6 +221,15 @@ onMounted(async () => {
       :loading="dialog.loading"
       width="720px"
       @submit="onSubmit"
+    />
+
+    <ImportDialog
+      v-model="importVisible"
+      entity-name="工作人员"
+      :columns="importColumns"
+      :import-fn="staffApi.import"
+      :template-fn="staffApi.template"
+      @success="onImported"
     />
   </div>
 </template>
