@@ -706,7 +706,13 @@ function selectedBuildingLabel(code) {
   :deep(.el-input),
   :deep(.el-select),
   :deep(.el-input-number) {
-    width: 360px;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+  }
+
+  :deep(.el-input-number .el-input) {
+    width: 100%;
   }
 
   :deep(.el-input__wrapper),

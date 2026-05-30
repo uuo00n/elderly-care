@@ -165,33 +165,35 @@ onMounted(async () => {
 
     <StatsCards :items="statsItems" class="stats" />
 
-    <div class="toolbar">
-      <el-button type="primary" :icon="Plus" @click="page.openCreate()">新增</el-button>
-      <el-button :icon="Delete" :disabled="!selection?.length" @click="onBatchRemove">批量删除</el-button>
-      <el-button :icon="Upload" @click="onImport">导入</el-button>
-      <el-button :icon="Download" @click="onExport">导出</el-button>
-    </div>
+    <section class="table-section">
+      <div class="toolbar">
+        <el-button type="primary" :icon="Plus" @click="page.openCreate()">新增</el-button>
+        <el-button :icon="Delete" :disabled="!selection?.length" @click="onBatchRemove">批量删除</el-button>
+        <el-button :icon="Upload" @click="onImport">导入</el-button>
+        <el-button :icon="Download" @click="onExport">导出</el-button>
+      </div>
 
-    <DataTable
-      :columns="columns"
-      :data="list"
-      :loading="loading"
-      :pagination="pagination"
-      selectable
-      @page-change="page.onPageChange"
-      @selection-change="(rows) => (page.selection.value = rows)"
-    >
-      <template #status="{ row }">
-        <el-tag :type="statusMeta(row.status).type" effect="light" size="small">
-          {{ statusMeta(row.status).label }}
-        </el-tag>
-      </template>
-      <template #actions="{ row }">
-        <el-button type="primary" link size="small" @click="page.openView(row)">查看</el-button>
-        <el-button type="primary" link size="small" @click="page.openEdit(row)">编辑</el-button>
-        <el-button type="danger" link size="small" @click="onRemove(row)">删除</el-button>
-      </template>
-    </DataTable>
+      <DataTable
+        :columns="columns"
+        :data="list"
+        :loading="loading"
+        :pagination="pagination"
+        selectable
+        @page-change="page.onPageChange"
+        @selection-change="(rows) => (page.selection.value = rows)"
+      >
+        <template #status="{ row }">
+          <el-tag :type="statusMeta(row.status).type" effect="light" size="small">
+            {{ statusMeta(row.status).label }}
+          </el-tag>
+        </template>
+        <template #actions="{ row }">
+          <el-button type="primary" link size="small" @click="page.openView(row)">查看</el-button>
+          <el-button type="primary" link size="small" @click="page.openEdit(row)">编辑</el-button>
+          <el-button type="danger" link size="small" @click="onRemove(row)">删除</el-button>
+        </template>
+      </DataTable>
+    </section>
 
     <FormDialog
       v-model="dialog.visible"
@@ -220,18 +222,33 @@ onMounted(async () => {
 
 .stats { margin: 0; }
 
+.table-section {
+  min-width: 0;
+  overflow: hidden;
+  background: var(--c-panel-bg);
+  border: 1px solid var(--c-border-soft);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-card);
+}
+
 .toolbar {
   display: flex;
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 8px;
-  padding: 12px 20px;
-  background: var(--c-bg-elevated);
-  border-radius: var(--radius-lg);
+  padding: 12px 24px 14px;
+  background: var(--c-panel-bg);
+  border-bottom: 1px solid var(--c-border-soft);
 }
 
 .staff-page :deep(.filter-bar),
-.staff-page :deep(.data-table) {
+.table-section :deep(.data-table) {
   min-width: 0;
+}
+
+.table-section :deep(.data-table) {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
 }
 </style>

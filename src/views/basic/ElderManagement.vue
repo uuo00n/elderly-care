@@ -237,7 +237,7 @@ onMounted(async () => {
         :loading="loading"
         :pagination="{ ...pagination, pageSizes: [15, 20, 50], layout: 'sizes, total, prev, pager, next, jumper' }"
         :actions-width="172"
-        :table-height="'calc(100% - 52px)'"
+        :max-height="680"
         @page-change="page.onPageChange"
       >
         <template #actions="{ row }">
@@ -275,6 +275,7 @@ onMounted(async () => {
   flex: 1;
   flex-direction: column;
   min-width: 0;
+  height: calc(100vh - var(--h-header) - var(--h-tabs) - 72px);
   min-height: calc(100vh - var(--h-header) - var(--h-tabs) - 72px);
   padding: 20px;
   background: #fff;
@@ -339,6 +340,7 @@ onMounted(async () => {
   flex: 1;
   width: 100%;
   min-width: 0;
+  min-height: 0;
   margin-top: 20px;
   color: #364560;
   font-size: 14px;
