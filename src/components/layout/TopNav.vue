@@ -12,6 +12,14 @@ const auth = useAuthStore()
 const menu = useMenuStore()
 
 const activePrimary = computed(() => menu.resolvePrimaryFromPath(route.path) || menu.activePrimary)
+const avatarUrl = computed(() => (
+  auth.user?.avatar ||
+  auth.user?.avatarUrl ||
+  auth.user?.headImg ||
+  auth.user?.photo ||
+  auth.user?.profilePicture ||
+  ''
+))
 
 function gotoPrimary(key) {
   menu.setActivePrimary(key)
@@ -51,7 +59,9 @@ async function handleLogout() {
       </div>
       <el-dropdown trigger="click" @command="(cmd) => cmd === 'logout' && handleLogout()">
         <div class="user">
-          <el-avatar :size="32" class="avatar">{{ (auth.user?.name || 'A')[0] }}</el-avatar>
+          <el-avatar :size="32" class="avatar" :src="avatarUrl">
+            {{ (auth.user?.name || auth.user?.username || '管')[0] }}
+          </el-avatar>
           <span class="role">{{ auth.role || '管理员' }}</span>
           <el-icon :size="12"><ArrowDown /></el-icon>
         </div>

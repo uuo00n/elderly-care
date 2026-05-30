@@ -1,5 +1,4 @@
 <script setup>
-import { computed } from 'vue'
 import AlarmCard from './AlarmCard.vue'
 
 const props = defineProps({
@@ -10,13 +9,6 @@ const props = defineProps({
   highFrequencyTypes: { type: Array, default: () => [] },
 })
 defineEmits(['handle'])
-
-// 固定 4 张卡片槽，未占满用"一切平安"占位
-const slots = computed(() => {
-  const arr = [...props.alarms.slice(0, 4)]
-  while (arr.length < 4) arr.push({ empty: true })
-  return arr
-})
 </script>
 
 <template>
@@ -37,21 +29,23 @@ const slots = computed(() => {
         </span>
       </div>
     </header>
-    <div class="cards">
+    <div v-if="alarms.length" class="cards">
       <AlarmCard
-        v-for="(a, i) in slots"
-        :key="a.id || 'empty-' + i"
+        v-for="a in alarms.slice(0, 3)"
+        :key="a.id"
         :alarm="a"
         :category-color="color"
         @click="(p) => $emit('handle', p)"
       />
     </div>
+    <el-empty v-else class="empty" description="暂无数据" :image-size="76" />
   </section>
 </template>
 
 <style lang="scss" scoped>
 .alarm-category {
   flex: 1;
+  min-width: 0;
   background: #fff;
   height: 300px;
   display: flex;
@@ -64,7 +58,13 @@ const slots = computed(() => {
   padding: 0 20px;
   border-bottom: 1px solid #e5e6eb;
   gap: 8px;
-  .title { font-size: 16px; color: #1e273a; font-weight: 500; }
+  min-width: 0;
+  .title {
+    font-size: 16px;
+    color: #1e273a;
+    font-weight: 500;
+    white-space: nowrap;
+  }
   .badge {
     min-width: 25px; height: 25px; padding: 0 6px;
     border-radius: 999px; background: #ff3b4a;
@@ -73,7 +73,10 @@ const slots = computed(() => {
   }
   .chips {
     margin-left: auto;
-    display: flex; gap: 12px;
+    display: flex;
+    gap: 8px;
+    min-width: 0;
+    overflow: hidden;
   }
   .chip {
     height: 32px;
@@ -82,18 +85,39 @@ const slots = computed(() => {
     display: inline-flex; align-items: center; gap: 6px;
     font-size: 14px; color: #677280;
     border-radius: 2px;
+    flex: 0 1 auto;
+    min-width: 0;
   }
-  .chip-label { color: #677280; }
+  .chip-label {
+    color: #677280;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .chip-num { font-size: 20px; font-weight: 500; margin: 0 2px; }
-  .chip-tag { color: #677280; }
+  .chip-tag { color: #677280; flex-shrink: 0; }
 }
 .cards {
   flex: 1;
-  display: flex;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(220px, 1fr));
   gap: 20px;
   padding: 21px 20px 24px;
-  overflow-x: auto;
-  scrollbar-width: none;
-  &::-webkit-scrollbar { display: none; }
+  overflow: hidden;
+}
+.empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+@media (max-width: 1280px) {
+  .alarm-category {
+    height: auto;
+    min-height: 300px;
+  }
+  .cards {
+    grid-template-columns: repeat(2, minmax(220px, 1fr));
+  }
 }
 </style>

@@ -1,4 +1,5 @@
 <script setup>
+import { Clock, More, Warning } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
 
 const props = defineProps({
@@ -17,22 +18,32 @@ function gotoMore() {
   <section class="history-panel">
     <header class="head">
       <span class="title">{{ title }}</span>
-      <button class="more" @click="gotoMore">更多</button>
+      <button class="more" @click="gotoMore">
+        <span>更多</span>
+        <el-icon :size="14"><More /></el-icon>
+      </button>
     </header>
-    <ul class="list">
+    <ul v-if="history.length" class="list">
       <li v-for="(h, i) in history.slice(0, 6)" :key="h.id || i">
-        <span class="loc">{{ h.location || h.bed }}</span>
-        <span class="name" v-if="h.elderName">{{ h.elderName }}</span>
-        <span class="type">{{ h.typeLabel }}</span>
-        <span class="time">{{ h.timeText || '2026-02-13  23:09:23' }}</span>
+        <span class="main" :title="[h.location || h.bed, h.elderName, h.typeLabel].filter(Boolean).join('  ')">
+          <el-icon :size="15"><Warning /></el-icon>
+          <span class="loc">{{ h.location || h.bed || '暂无数据' }}</span>
+          <span class="name" v-if="h.elderName">{{ h.elderName }}</span>
+          <span class="type">{{ h.typeLabel || '暂无数据' }}</span>
+        </span>
+        <span class="time" :title="h.timeText || '暂无数据'">
+          <el-icon :size="15"><Clock /></el-icon>
+          <span>{{ h.timeText || '暂无数据' }}</span>
+        </span>
       </li>
     </ul>
+    <el-empty v-else class="empty" description="暂无数据" :image-size="76" />
   </section>
 </template>
 
 <style lang="scss" scoped>
 .history-panel {
-  width: min(500px, 100%);
+  width: 100%;
   min-width: 0;
   height: 300px;
   background: #fff;
@@ -52,6 +63,10 @@ function gotoMore() {
   .more {
     border: none; background: transparent; cursor: pointer;
     color: #2f54eb; font-size: 14px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 0;
     &:hover { text-decoration: underline; }
   }
 }
@@ -61,14 +76,48 @@ function gotoMore() {
   li {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 12px;
     font-size: 14px;
     line-height: 28px;
     color: #1e273a;
-    .loc, .name, .type { white-space: nowrap; }
+    min-width: 0;
+    .main {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+    .loc, .name, .type {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      min-width: 0;
+    }
+    .loc { flex: 1 1 auto; }
     .name { color: #1e273a; }
-    .type { color: #1e273a; }
-    .time { margin-left: auto; color: #677280; }
+    .type { color: #1e273a; flex: 0 0 auto; }
+    .time {
+      display: inline-flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 5px;
+      flex: 0 0 158px;
+      min-width: 0;
+      margin-left: auto;
+      color: #677280;
+      span {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+    }
   }
+}
+.empty {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 </style>
