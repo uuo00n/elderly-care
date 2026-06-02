@@ -1,10 +1,12 @@
 import request from './request'
 import { normalizePage, pageParams } from './backend'
 
+// 与后端 AlarmRuleVO 字段对齐，按原 UI 四大区组织：
+// layout: range=带最小/最大阈值的卡片，toggle=仅开关卡片
 const ruleSpec = [
   {
-    key: 'health',
-    title: '健康预警',
+    key: 'vital',
+    title: '生命体征监测规则',
     layout: 'three',
     rules: [
       { id: 'bloodPressure', title: '血压', enabled: 'isBloodPressureOn', fields: [['收缩压', 'systolicMin', 'systolicMax', 'mmHg'], ['舒张压', 'diastolicMin', 'diastolicMax', 'mmHg']] },
@@ -17,7 +19,7 @@ const ruleSpec = [
   },
   {
     key: 'environment',
-    title: '环境预警',
+    title: '环境监测规则',
     layout: 'three',
     rules: [
       { id: 'temperature', title: '温度', enabled: 'isTemperatureOn', fields: [['温度', 'temperatureMin', 'temperatureMax', '℃']] },
@@ -29,13 +31,30 @@ const ruleSpec = [
     ],
   },
   {
-    key: 'device',
-    title: '设备及行为预警',
-    layout: 'two',
+    key: 'behavior',
+    title: '行为监测规则',
+    layout: 'toggle',
     rules: [
       { id: 'fall', title: '跌倒', enabled: 'isFallOn', fields: [] },
-      { id: 'braceletOffline', title: '手环离线', enabled: 'isBraceletOfflineOn', fields: [] },
+      { id: 'radarFall', title: '雷达跌倒', enabled: 'isRadarFallOn', fields: [] },
+      { id: 'braceletFall', title: '手环跌倒', enabled: 'isBraceletFallOn', fields: [] },
+      { id: 'noHeartbeat', title: '无心跳', enabled: 'isNoHeartbeatOn', fields: [] },
+      { id: 'trajectoryAbnormal', title: '行为轨迹异常', enabled: 'isTrajectoryAbnormalOn', fields: [] },
+      { id: 'braceletSedentary', title: '手环久坐', enabled: 'isBraceletSedentaryOn', fields: [] },
+      { id: 'radarLongStill', title: '雷达长时间不动', enabled: 'isRadarLongStillOn', fields: [] },
+    ],
+  },
+  {
+    key: 'device',
+    title: '设备状态监测规则',
+    layout: 'toggle',
+    rules: [
+      { id: 'braceletUnworn', title: '手环未佩戴', enabled: 'isBraceletUnwornOn', fields: [] },
       { id: 'braceletLowBattery', title: '手环低电量', enabled: 'isBraceletLowBatteryOn', fields: [] },
+      { id: 'braceletOffline', title: '手环离线', enabled: 'isBraceletOfflineOn', fields: [] },
+      { id: 'aoaLocationOffline', title: 'AOA定位离线', enabled: 'isAoaLocationOfflineOn', fields: [] },
+      { id: 'bluetoothGatewayOffline', title: '蓝牙网关离线', enabled: 'isBluetoothGatewayOfflineOn', fields: [] },
+      { id: 'environmentMonitorOffline', title: '环境监测离线', enabled: 'isEnvironmentMonitorOfflineOn', fields: [] },
       { id: 'radarOffline', title: '雷达离线', enabled: 'isRadarOfflineOn', fields: [] },
     ],
   },
@@ -58,7 +77,7 @@ function toGroups(vo = {}) {
           max: vo[maxKey] ?? 0,
           unit,
         }))
-        : [{ label: '阈值', min: 0, max: 1, unit: '' }],
+        : [],
     })),
   }))
 }
@@ -80,26 +99,36 @@ function fromGroups(groups = []) {
 function mapAlarm(row = {}) {
   return {
     ...row,
-    type: row.typeGroup || row.alarmType,
+    type: row.alarmType,
     subtype: row.alarmSubtype,
     person: row.elderName || row.userId,
     room: row.locationInfo || row.roomId,
     message: row.alarmMessage,
+    alarmTime: row.alarmTime,
     handler: row.handlerName,
     remark: row.handleNotes,
     source: row.messageSource,
+    handleTime: row.handleTime,
     status: row.isHandled ? 'processed' : 'pending',
   }
 }
 
+// 缓存最近一次完整规则 VO，保存时合并未在表单中编辑的字段（id/创建时间/单位等）
+let lastRuleVO = {}
+
 export function fetchWarningRules() {
-  return request.get('/alarm/rule').then(toGroups)
+  return request.get('/alarm/rule').then((vo) => {
+    lastRuleVO = vo || {}
+    return toGroups(lastRuleVO)
+  })
 }
 
 export function saveWarningRules(payload) {
-  return request.put('/alarm/rule', fromGroups(payload.groups || payload)).then(toGroups)
+  const dto = { ...lastRuleVO, ...fromGroups(payload.groups || payload) }
+  return request.put('/alarm/rule', dto).then(() => fetchWarningRules())
 }
 
+// 重置：放弃本地未保存修改，重新拉取服务端当前规则
 export function resetWarningRules() {
   return fetchWarningRules()
 }
@@ -108,13 +137,17 @@ export function toggleWarningRule() {
   return Promise.resolve()
 }
 
+// 历史告警分页查询，参数对齐后端 AlarmMessageQueryDTO
 export function fetchWarningHistory(params = {}) {
   return request.get('/alarm/message/page', pageParams({
-    alarmType: params.type,
+    alarmType: params.alarmType || params.type || undefined,
+    typeGroup: params.typeGroup || undefined,
+    deviceType: params.deviceType || undefined,
+    roomId: params.roomId || undefined,
+    messageSource: params.messageSource || undefined,
     isHandled: params.status === 'processed' ? true : params.status === 'pending' ? false : undefined,
-    deviceType: params.deviceType,
-    startTime: params.startTime,
-    endTime: params.endTime,
+    startTime: params.startTime || undefined,
+    endTime: params.endTime || undefined,
     page: params.page,
     pageSize: params.pageSize || params.size,
   })).then((res) => normalizePage(res, mapAlarm))
@@ -126,10 +159,6 @@ export function resolveWarning(id, payload) {
   })
 }
 
-export function removeWarningHistory() {
-  return Promise.resolve()
-}
-
 export const warningApi = {
   listRules: fetchWarningRules,
   saveRules: saveWarningRules,
@@ -137,5 +166,4 @@ export const warningApi = {
   toggleRule: toggleWarningRule,
   listHistory: fetchWarningHistory,
   resolveHistory: resolveWarning,
-  removeHistory: removeWarningHistory,
 }

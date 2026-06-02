@@ -1,57 +1,127 @@
 <script setup>
 import { computed, onMounted, reactive, ref } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
-import { Close, Download, Search, Refresh, Select } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
+import { Download } from '@element-plus/icons-vue'
+import dayjs from 'dayjs'
+import FilterBar from '@/components/common/FilterBar.vue'
+import DataTable from '@/components/common/DataTable.vue'
+import StatsCards from '@/components/common/StatsCards.vue'
 import { warningApi } from '@/api/warning'
 import { exportCsv } from '@/utils/exportCsv'
 
 const loading = ref(false)
 const resolving = ref(false)
 const list = ref([])
-const pagination = reactive({ page: 1, size: 14, total: 0 })
-const resolveDialog = reactive({
-  visible: false,
-  row: null,
-  form: { handler: '', remark: '' },
-})
+const pagination = reactive({ page: 1, size: 10, total: 0, pageSizes: [10, 20, 50, 100] })
 
 const filters = reactive({
   timeRange: [],
-  type: '',
-  level: '',
-  status: '',
-  person: '',
-  room: '',
+  typeGroup: null,
+  alarmType: null,
+  status: null,
+  messageSource: null,
+  roomId: '',
   deviceType: '',
 })
 
-const typeOptions = ['血压', '心率', '血氧', '环境', '设备']
-const levelOptions = ['紧急', '重要', '一般']
+const typeGroupOptions = [
+  { label: '老人告警', value: '老人告警' },
+  { label: '环境告警', value: '环境告警' },
+  { label: '设备告警', value: '设备告警' },
+]
+
+// 告警类型枚举（协议常量，可硬编码）
+const alarmTypeOptions = [
+  { label: '血压', value: 'blood_pressure' },
+  { label: '心率', value: 'heart_rate' },
+  { label: '血氧', value: 'blood_oxygen' },
+  { label: '呼吸频率', value: 'respiratory_rate' },
+  { label: '血糖', value: 'blood_glucose' },
+  { label: '体重', value: 'weight' },
+  { label: '温度', value: 'room_temperature' },
+  { label: '湿度', value: 'room_humidity' },
+  { label: '二氧化碳', value: 'room_co2' },
+  { label: 'PM2.5', value: 'room_pm25' },
+  { label: '雷达跌倒', value: 'radar_fall' },
+  { label: '手环跌倒', value: 'bracelet_fall' },
+  { label: '无心跳', value: 'no_heartbeat' },
+  { label: '行为轨迹异常', value: 'trajectory_abnormal' },
+  { label: '手环未佩戴', value: 'bracelet_unworn' },
+  { label: '手环低电量', value: 'bracelet_low_battery' },
+  { label: '手环离线', value: 'bracelet_offline' },
+  { label: '雷达离线', value: 'radar_offline' },
+]
+const alarmTypeMap = alarmTypeOptions.reduce((acc, o) => ((acc[o.value] = o.label), acc), {})
+
 const statusOptions = [
-  { label: '全部', value: '' },
   { label: '待处理', value: 'pending' },
   { label: '已处理', value: 'processed' },
 ]
-const personOptions = ['许江', '许万江', '孙发', '吴德顺']
-const roomOptions = ['A1-101', 'A1-102', 'B1-101', 'C2-207']
-const deviceOptions = ['手环', '环境监测', '蓝牙网关']
 
-const displayRows = computed(() => list.value)
+const sourceOptions = [
+  { label: 'Kafka-仅数据', value: 'kafka-only' },
+  { label: 'Kafka-已验证', value: 'kafka-checked' },
+  { label: 'Flink', value: 'flink' },
+]
+const sourceMap = sourceOptions.reduce((acc, o) => ((acc[o.value] = o.label), acc), {})
+
+const filterFields = [
+  { prop: 'timeRange', label: '时间范围', type: 'daterange' },
+  { prop: 'typeGroup', label: '告警组', type: 'select', options: typeGroupOptions, placeholder: '全部' },
+  { prop: 'alarmType', label: '告警类型', type: 'select', options: alarmTypeOptions, placeholder: '全部', filterable: true },
+  { prop: 'status', label: '处理状态', type: 'select', options: statusOptions, placeholder: '全部' },
+  { prop: 'messageSource', label: '数据来源', type: 'select', options: sourceOptions, placeholder: '全部' },
+  { prop: 'roomId', label: '涉事房间', placeholder: '请输入房间ID' },
+  { prop: 'deviceType', label: '设备类型', placeholder: '请输入设备类型' },
+]
+
+const columns = [
+  { prop: 'type', label: '告警类型', width: 110, formatter: (v) => alarmTypeMap[v] || v || '-' },
+  { prop: 'subtype', label: '告警子类型', width: 140, formatter: (v) => v || '-' },
+  { prop: 'person', label: '涉事人员', width: 120, formatter: (v) => v || '-' },
+  { prop: 'room', label: '涉事房间', width: 110, formatter: (v) => v || '-' },
+  { prop: 'deviceType', label: '设备类型', width: 120, formatter: (v) => v || '-' },
+  { prop: 'message', label: '告警消息', minWidth: 240, showOverflowTooltip: true, formatter: (v) => v || '-' },
+  { prop: 'alarmTime', label: '告警时间', width: 180, formatter: (v) => v || '-' },
+  { prop: 'handler', label: '处理人', width: 110, formatter: (v) => v || '-' },
+  { prop: 'remark', label: '处理备注', width: 160, showOverflowTooltip: true, formatter: (v) => v || '-' },
+  { prop: 'source', label: '数据来源', width: 130, slot: 'source' },
+]
+
+const statsItems = computed(() => {
+  const pending = list.value.filter((r) => r.status === 'pending').length
+  const processed = list.value.filter((r) => r.status === 'processed').length
+  return [
+    { label: '预警总数', value: pagination.total, color: 'var(--c-text)', bg: 'var(--brand-primary-soft-2)' },
+    { label: '待处理', value: pending, color: 'var(--c-danger)', bg: 'var(--c-elder-soft)', hint: '当前页统计' },
+    { label: '已处理', value: processed, color: 'var(--c-env-strong)', bg: 'var(--c-env-soft)', hint: '当前页统计' },
+  ]
+})
+
+function statusMeta(status) {
+  return status === 'processed'
+    ? { label: '已处理', type: 'success' }
+    : { label: '待处理', type: 'warning' }
+}
+
+function sourceLabel(source) {
+  return sourceMap[source] || source || '-'
+}
 
 function buildParams() {
   const params = {
     page: pagination.page,
     size: pagination.size,
-    type: filters.type,
-    level: filters.level,
-    status: filters.status,
-    person: filters.person,
-    room: filters.room,
-    deviceType: filters.deviceType,
+    typeGroup: filters.typeGroup || undefined,
+    alarmType: filters.alarmType || undefined,
+    status: filters.status || '',
+    messageSource: filters.messageSource || undefined,
+    roomId: (filters.roomId || '').trim() || undefined,
+    deviceType: (filters.deviceType || '').trim() || undefined,
   }
   if (Array.isArray(filters.timeRange) && filters.timeRange.length === 2) {
-    params.startTime = filters.timeRange[0]
-    params.endTime = filters.timeRange[1]
+    params.startTime = dayjs(filters.timeRange[0]).format('YYYY-MM-DDT00:00:00')
+    params.endTime = dayjs(filters.timeRange[1]).format('YYYY-MM-DDT23:59:59')
   }
   return params
 }
@@ -60,63 +130,57 @@ async function loadHistory() {
   loading.value = true
   try {
     const res = await warningApi.listHistory(buildParams())
-    list.value = res?.items || []
+    list.value = res?.items || res?.records || []
     pagination.total = res?.total || 0
   } finally {
     loading.value = false
   }
 }
 
-function search() {
+function search(payload) {
+  if (payload) Object.assign(filters, payload)
   pagination.page = 1
   loadHistory()
 }
 
-function reset() {
-  Object.assign(filters, {
-    timeRange: [],
-    type: '',
-    level: '',
-    status: '',
-    person: '',
-    room: '',
-    deviceType: '',
-  })
-  search()
-}
-
-function onSizeChange(size) {
-  pagination.size = size
+function reset(payload) {
+  if (payload) Object.assign(filters, payload)
   pagination.page = 1
   loadHistory()
 }
 
-function onPageChange(page) {
+function onPageChange({ page, size }) {
   pagination.page = page
+  pagination.size = size
   loadHistory()
 }
+
+// 详情弹窗
+const detailVisible = ref(false)
+const detailRow = ref(null)
+
+function openDetail(row) {
+  detailRow.value = row
+  detailVisible.value = true
+}
+
+// 处理弹窗
+const resolveDialog = reactive({ visible: false, row: null, remark: '' })
 
 function openResolve(row) {
   resolveDialog.row = row
-  resolveDialog.form = {
-    handler: row.handler || '系统管理员',
-    remark: row.remark || '',
-  }
+  resolveDialog.remark = ''
   resolveDialog.visible = true
 }
 
 async function submitResolve() {
-  if (!resolveDialog.form.handler) {
-    ElMessage.warning('请填写处理人')
-    return
-  }
-  if (!resolveDialog.form.remark) {
+  if (!resolveDialog.remark.trim()) {
     ElMessage.warning('请填写处理备注')
     return
   }
   resolving.value = true
   try {
-    await warningApi.resolveHistory(resolveDialog.row.id, resolveDialog.form)
+    await warningApi.resolveHistory(resolveDialog.row.id, { remark: resolveDialog.remark.trim() })
     ElMessage.success('处理成功')
     resolveDialog.visible = false
     loadHistory()
@@ -125,20 +189,9 @@ async function submitResolve() {
   }
 }
 
-async function remove(row) {
-  await ElMessageBox.confirm(`确认删除 ${row.person} 的告警记录？`, '删除告警', {
-    type: 'warning',
-    confirmButtonText: '删除',
-    cancelButtonText: '取消',
-  })
-  await warningApi.removeHistory(row.id)
-  ElMessage.success('删除成功')
-  loadHistory()
-}
-
 function exportRows() {
   exportCsv('告警历史', [
-    { prop: 'type', label: '告警类型' },
+    { prop: 'type', label: '告警类型', formatter: (v) => alarmTypeMap[v] || v || '' },
     { prop: 'subtype', label: '告警子类型' },
     { prop: 'person', label: '涉事人员' },
     { prop: 'room', label: '涉事房间' },
@@ -147,7 +200,8 @@ function exportRows() {
     { prop: 'alarmTime', label: '告警时间' },
     { prop: 'handler', label: '处理人' },
     { prop: 'remark', label: '处理备注' },
-    { prop: 'source', label: '消息来源' },
+    { prop: 'source', label: '数据来源', formatter: (v) => sourceLabel(v) },
+    { prop: 'status', label: '处理状态', formatter: (v) => statusMeta(v).label },
   ], list.value)
 }
 
@@ -156,110 +210,71 @@ onMounted(loadHistory)
 
 <template>
   <div class="warning-history-page">
-    <section class="history-shell" v-loading="loading">
-      <header class="filter-panel">
-        <div class="filters-line first">
-          <label class="field time">
-            <span>时间</span>
-            <el-date-picker
-              v-model="filters.timeRange"
-              type="daterange"
-              start-placeholder="请输入"
-              end-placeholder="请输入"
-              range-separator="→"
-              value-format="YYYY-MM-DD"
-            />
-          </label>
+    <FilterBar
+      :fields="filterFields"
+      :model-value="filters"
+      :loading="loading"
+      surface="boxed"
+      @update:model-value="(v) => Object.assign(filters, v)"
+      @search="search"
+      @reset="reset"
+    >
+      <template #extra>
+        <el-button type="primary" :icon="Download" @click="exportRows">导出</el-button>
+      </template>
+    </FilterBar>
 
-          <label class="field">
-            <span>告警类型</span>
-            <el-select v-model="filters.type" placeholder="请选择" clearable>
-              <el-option v-for="item in typeOptions" :key="item" :label="item" :value="item" />
-            </el-select>
-          </label>
+    <StatsCards :items="statsItems" />
 
-          <label class="field">
-            <span>告警级别</span>
-            <el-select v-model="filters.level" placeholder="请选择" clearable>
-              <el-option v-for="item in levelOptions" :key="item" :label="item" :value="item" />
-            </el-select>
-          </label>
+    <DataTable
+      :columns="columns"
+      :data="list"
+      :loading="loading"
+      :pagination="pagination"
+      :actions-width="140"
+      @page-change="onPageChange"
+    >
+      <template #source="{ row }">
+        <el-tag type="info" effect="light" size="small">{{ sourceLabel(row.source) }}</el-tag>
+      </template>
+      <template #actions="{ row }">
+        <el-button link type="primary" @click="openDetail(row)">查看</el-button>
+        <el-button v-if="row.status === 'pending'" link type="primary" @click="openResolve(row)">处理</el-button>
+        <el-tag v-else type="success" effect="light" size="small">已处理</el-tag>
+      </template>
+    </DataTable>
 
-          <label class="field">
-            <span>处理状态</span>
-            <el-select v-model="filters.status" placeholder="请选择" clearable>
-              <el-option v-for="item in statusOptions" :key="item.value" :label="item.label" :value="item.value" />
-            </el-select>
-          </label>
-
-          <label class="field person">
-            <span>涉事人员</span>
-            <el-select v-model="filters.person" placeholder="请选择" clearable>
-              <el-option v-for="item in personOptions" :key="item" :label="item" :value="item" />
-            </el-select>
-          </label>
-        </div>
-
-        <div class="filters-line second">
-          <label class="field room">
-            <span>涉事房间</span>
-            <el-select v-model="filters.room" placeholder="请选择" clearable>
-              <el-option v-for="item in roomOptions" :key="item" :label="item" :value="item" />
-            </el-select>
-          </label>
-
-          <label class="field device">
-            <span>涉事设备类型</span>
-            <el-select v-model="filters.deviceType" placeholder="请选择" clearable>
-              <el-option v-for="item in deviceOptions" :key="item" :label="item" :value="item" />
-            </el-select>
-          </label>
-
-          <div class="filter-actions">
-            <el-button type="primary" :icon="Search" @click="search">查询</el-button>
-            <el-button :icon="Refresh" @click="reset">重置</el-button>
-          </div>
-
-          <el-button type="primary" :icon="Download" class="export-btn" @click="exportRows">导出</el-button>
-        </div>
-      </header>
-
-      <el-table
-        :data="displayRows"
-        class="history-table"
-        :row-class-name="({ rowIndex }) => (rowIndex % 2 === 0 ? 'stripe-row' : '')"
-      >
-        <el-table-column type="index" label="序号" width="50" />
-        <el-table-column prop="type" label="告警类型" width="100" />
-        <el-table-column prop="subtype" label="告警子类型" width="150" />
-        <el-table-column prop="person" label="涉事人员" width="120" />
-        <el-table-column prop="room" label="涉事房间" width="100" />
-        <el-table-column prop="deviceType" label="设备类型" width="120" />
-        <el-table-column prop="message" label="告警消息" min-width="280" show-overflow-tooltip />
-        <el-table-column prop="alarmTime" label="告警时间" width="190" />
-        <el-table-column prop="handler" label="处理人" width="110" />
-        <el-table-column prop="remark" label="处理备注" width="180" show-overflow-tooltip />
-        <el-table-column prop="source" label="消息来源" width="140" />
-        <el-table-column label="操作" width="72" fixed="right">
-          <template #default="{ row }">
-            <el-button v-if="row.status === 'pending'" link type="primary" @click="openResolve(row)">处理</el-button>
-            <el-button v-else link class="processed-action" @click="remove(row)">删除</el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-
-      <footer class="pager-row">
-        <el-pagination
-          v-model:current-page="pagination.page"
-          v-model:page-size="pagination.size"
-          layout="sizes, total, prev, pager, next, jumper"
-          :page-sizes="[14, 20, 50, 100]"
-          :total="pagination.total"
-          @size-change="onSizeChange"
-          @current-change="onPageChange"
-        />
-      </footer>
-    </section>
+    <el-dialog
+      v-model="detailVisible"
+      title="告警详情"
+      width="640px"
+      append-to-body
+      destroy-on-close
+    >
+      <el-descriptions v-if="detailRow" :column="2" border>
+        <el-descriptions-item label="告警类型">{{ alarmTypeMap[detailRow.type] || detailRow.type || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="告警子类型">{{ detailRow.subtype || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="涉事人员">{{ detailRow.person || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="涉事房间">{{ detailRow.room || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="设备类型">{{ detailRow.deviceType || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="处理状态">
+          <el-tag :type="statusMeta(detailRow.status).type" effect="light" size="small">
+            {{ statusMeta(detailRow.status).label }}
+          </el-tag>
+        </el-descriptions-item>
+        <el-descriptions-item label="告警值">{{ detailRow.alarmValue ?? '-' }}</el-descriptions-item>
+        <el-descriptions-item label="阈值">{{ detailRow.threshold ?? '-' }}</el-descriptions-item>
+        <el-descriptions-item label="告警时间">{{ detailRow.alarmTime || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="数据来源">{{ sourceLabel(detailRow.source) }}</el-descriptions-item>
+        <el-descriptions-item label="处理人">{{ detailRow.handler || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="处理时间">{{ detailRow.handleTime || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="告警消息" :span="2">{{ detailRow.message || '-' }}</el-descriptions-item>
+        <el-descriptions-item label="处理备注" :span="2">{{ detailRow.remark || '-' }}</el-descriptions-item>
+      </el-descriptions>
+      <template #footer>
+        <el-button @click="detailVisible = false">关闭</el-button>
+      </template>
+    </el-dialog>
 
     <el-dialog
       v-model="resolveDialog.visible"
@@ -269,23 +284,20 @@ onMounted(loadHistory)
       append-to-body
       destroy-on-close
     >
-      <el-form :model="resolveDialog.form" label-width="84px">
+      <el-form label-width="84px">
         <el-form-item label="涉事人员">
-          <el-input :model-value="resolveDialog.row?.person || ''" disabled />
+          <el-input :model-value="resolveDialog.row?.person || '-'" disabled />
         </el-form-item>
         <el-form-item label="告警消息">
-          <el-input :model-value="resolveDialog.row?.message || ''" disabled />
-        </el-form-item>
-        <el-form-item label="处理人" required>
-          <el-input v-model="resolveDialog.form.handler" placeholder="请输入处理人" />
+          <el-input :model-value="resolveDialog.row?.message || '-'" disabled />
         </el-form-item>
         <el-form-item label="处理备注" required>
-          <el-input v-model="resolveDialog.form.remark" type="textarea" :rows="3" placeholder="请输入处理备注" />
+          <el-input v-model="resolveDialog.remark" type="textarea" :rows="3" placeholder="请输入处理备注" />
         </el-form-item>
       </el-form>
       <template #footer>
-        <el-button :icon="Close" @click="resolveDialog.visible = false">取消</el-button>
-        <el-button type="primary" :icon="Select" :loading="resolving" @click="submitResolve">确认处理</el-button>
+        <el-button @click="resolveDialog.visible = false">取消</el-button>
+        <el-button type="primary" :loading="resolving" @click="submitResolve">确认处理</el-button>
       </template>
     </el-dialog>
   </div>
@@ -293,148 +305,11 @@ onMounted(loadHistory)
 
 <style lang="scss" scoped>
 .warning-history-page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   min-height: 100%;
-  padding: 0 4px 4px;
+  padding: 16px 20px 24px;
   background: var(--c-bg);
-}
-
-.history-shell {
-  min-height: 944px;
-  padding: 20px 20px 18px;
-  background: var(--c-bg-elevated);
-  border-radius: 10px;
-  box-shadow: 0 4px 10px rgba(229, 230, 235, 0.7);
-  min-width: 0;
-}
-
-.filter-panel {
-  min-height: 109px;
-}
-
-.filters-line {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 18px 32px;
-
-  &.first {
-    padding-right: 0;
-  }
-
-  &.second {
-    margin-top: 18px;
-  }
-}
-
-.field {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-
-  > span {
-    flex: 0 0 auto;
-    min-width: max-content;
-    text-align: right;
-    font-size: 14px;
-    color: #364560;
-    white-space: nowrap;
-    word-break: keep-all;
-  }
-
-  &.time > span {
-    min-width: max-content;
-  }
-
-  &.room > span {
-    min-width: max-content;
-  }
-
-  &.device > span {
-    min-width: max-content;
-  }
-
-  :deep(.el-select),
-  :deep(.el-date-editor) {
-    width: 160px;
-  }
-
-  &.time :deep(.el-date-editor) {
-    width: 310px;
-  }
-}
-
-.filter-actions {
-  display: flex;
-  gap: 10px;
-  flex-wrap: wrap;
-
-  :deep(.el-button) {
-    min-width: 72px;
-    height: 32px;
-    margin: 0;
-    border-radius: var(--radius-control);
-  }
-}
-
-.export-btn {
-  min-width: 72px;
-  height: 32px;
-  margin-left: auto;
-  border-radius: var(--radius-control);
-}
-
-:deep(.el-input__wrapper),
-:deep(.el-select__wrapper) {
-  height: 32px;
-  border-radius: var(--radius-control);
-  box-shadow: 0 0 0 1px #dcdfe6 inset;
-}
-
-.history-table {
-  margin-top: 24px;
-  color: #364560;
-  font-size: 14px;
-  width: 100%;
-
-  :deep(.el-table__header-wrapper th.el-table__cell) {
-    background: #fff;
-    color: #1e273a;
-    font-weight: 600;
-  }
-
-  :deep(.el-table__row:nth-child(odd)) {
-    background: #f7f8fa;
-  }
-
-  :deep(.el-table__cell) {
-    border-bottom: 0;
-  }
-}
-
-.processed-action {
-  color: #364560;
-}
-
-.pager-row {
-  display: flex;
-  align-items: flex-end;
-  justify-content: flex-end;
-  height: 54px;
-  overflow-x: auto;
-
-  :deep(.el-pagination) {
-    min-width: max-content;
-  }
-}
-
-@media (max-width: 1280px) {
-  .filters-line {
-    gap: 12px 20px;
-  }
-
-  .export-btn {
-    margin-left: 0;
-  }
 }
 </style>

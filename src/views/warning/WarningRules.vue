@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Refresh, Select } from '@element-plus/icons-vue'
 import { warningApi } from '@/api/warning'
@@ -7,15 +7,11 @@ import { warningApi } from '@/api/warning'
 const loading = ref(false)
 const saving = ref(false)
 const groups = ref([])
+// 折叠状态：以分组 key 为键，true 表示收起
 const collapsed = reactive({})
 
-const cardClassMap = {
-  three: 'three-col',
-  two: 'two-col',
-}
-
-function cloneRules(list) {
-  return JSON.parse(JSON.stringify(list))
+function cloneGroups(list) {
+  return JSON.parse(JSON.stringify(list || []))
 }
 
 function ensureCollapseState(list) {
@@ -25,7 +21,7 @@ function ensureCollapseState(list) {
 }
 
 function normalizeGroups(list) {
-  const next = cloneRules(list || [])
+  const next = cloneGroups(list)
   ensureCollapseState(next)
   return next
 }
@@ -39,42 +35,27 @@ async function loadRules() {
   }
 }
 
-async function onToggle(rule) {
-  const previous = !rule.enabled
-  try {
-    await warningApi.toggleRule(rule.id, rule.enabled)
-  } catch (err) {
-    rule.enabled = previous
-    throw err
-  }
+function toggleGroup(key) {
+  collapsed[key] = !collapsed[key]
 }
 
+// 校验所有带阈值字段：min/max 必须为合法数字且 min <= max
 function validateGroups(list) {
   for (const group of list) {
     for (const rule of group.rules || []) {
       for (const field of rule.fields || []) {
         const min = Number(field.min)
         const max = Number(field.max)
-        if (Number.isNaN(min) || Number.isNaN(max)) return `请补全 ${rule.title} 的数值`
-        if (min > max) return `${rule.title} 的最小值不能大于最大值`
+        if (Number.isNaN(min) || Number.isNaN(max)) {
+          return `请补全「${rule.title}」的 ${field.label} 阈值`
+        }
+        if (min > max) {
+          return `「${rule.title}」的 ${field.label} 最小值不能大于最大值`
+        }
       }
     }
   }
   return ''
-}
-
-function normalizeNumberFields(list) {
-  return list.map((group) => ({
-    ...group,
-    rules: (group.rules || []).map((rule) => ({
-      ...rule,
-      fields: (rule.fields || []).map((field) => ({
-        ...field,
-        min: Number(field.min),
-        max: Number(field.max),
-      })),
-    })),
-  }))
 }
 
 async function saveRules() {
@@ -85,7 +66,7 @@ async function saveRules() {
   }
   saving.value = true
   try {
-    groups.value = normalizeGroups(await warningApi.saveRules({ groups: normalizeNumberFields(groups.value) }))
+    groups.value = normalizeGroups(await warningApi.saveRules({ groups: groups.value }))
     ElMessage.success('保存成功')
   } finally {
     saving.value = false
@@ -93,20 +74,18 @@ async function saveRules() {
 }
 
 async function resetRules() {
-  await ElMessageBox.confirm('确认恢复默认预警规则？当前未保存修改将丢失。', '恢复默认', {
+  await ElMessageBox.confirm('确认重置？将丢弃当前未保存的修改并重新加载服务端规则。', '重置规则', {
     type: 'warning',
-    confirmButtonText: '恢复默认',
+    confirmButtonText: '确认重置',
     cancelButtonText: '取消',
   })
-  groups.value = normalizeGroups(await warningApi.resetRules())
-  ElMessage.success('已恢复默认')
+  loading.value = true
+  try {
+    groups.value = normalizeGroups(await warningApi.resetRules())
+  } finally {
+    loading.value = false
+  }
 }
-
-function toggleGroup(key) {
-  collapsed[key] = !collapsed[key]
-}
-
-const visibleGroups = computed(() => groups.value)
 
 onMounted(loadRules)
 </script>
@@ -118,45 +97,62 @@ onMounted(loadRules)
         <h1>预警规则设置</h1>
         <div class="page-actions">
           <el-button type="primary" :icon="Select" :loading="saving" @click="saveRules">保存</el-button>
-          <el-button :icon="Refresh" @click="resetRules">恢复默认</el-button>
+          <el-button :icon="Refresh" @click="resetRules">重置</el-button>
         </div>
       </header>
 
       <section
-        v-for="group in visibleGroups"
+        v-for="group in groups"
         :key="group.key"
         class="group-band"
-        :class="cardClassMap[group.layout]"
       >
-        <div class="group-head">
+        <div class="group-head" @click="toggleGroup(group.key)">
           <h2>{{ group.title }}</h2>
-          <button class="collapse-btn" type="button" @click="toggleGroup(group.key)">
-            <span class="caret" :class="{ collapsed: collapsed[group.key] }" />
-          </button>
+          <span class="caret" :class="{ collapsed: collapsed[group.key] }" />
         </div>
 
-        <div v-show="!collapsed[group.key]" class="group-grid">
+        <!-- 带阈值布局：三列网格，每卡片标题 + 开关 + 若干 min/max 字段 -->
+        <div
+          v-show="!collapsed[group.key]"
+          v-if="group.layout === 'three'"
+          class="group-grid three-col"
+        >
           <article v-for="rule in group.rules" :key="rule.id" class="rule-card">
             <div class="rule-card-head">
               <strong>{{ rule.title }}</strong>
-              <el-switch
-                v-model="rule.enabled"
-                size="small"
-                :active-color="'#2f54eb'"
-                @change="onToggle(rule)"
-              />
+              <el-switch v-model="rule.enabled" />
             </div>
-            <div class="rule-card-body" :class="{ 'is-single': rule.fields.length === 1 }">
+            <div class="rule-card-body">
               <div v-for="field in rule.fields" :key="field.label" class="rule-field">
                 <span class="field-label">{{ field.label }}</span>
                 <div class="range-editor">
-                  <el-input-number v-model="field.min" :controls="false" />
+                  <el-input-number
+                    v-model="field.min"
+                    :controls="false"
+                    :disabled="!rule.enabled"
+                  />
                   <span class="dash">-</span>
-                  <el-input-number v-model="field.max" :controls="false" />
-                  <em>{{ field.unit }}</em>
+                  <el-input-number
+                    v-model="field.max"
+                    :controls="false"
+                    :disabled="!rule.enabled"
+                  />
+                  <em v-if="field.unit">{{ field.unit }}</em>
                 </div>
               </div>
             </div>
+          </article>
+        </div>
+
+        <!-- 仅开关布局：卡片网格，每卡片只有标题 + 开关 -->
+        <div
+          v-show="!collapsed[group.key]"
+          v-else
+          class="group-grid toggle-col"
+        >
+          <article v-for="rule in group.rules" :key="rule.id" class="toggle-card">
+            <strong>{{ rule.title }}</strong>
+            <el-switch v-model="rule.enabled" />
           </article>
         </div>
       </section>
@@ -172,11 +168,10 @@ onMounted(loadRules)
 }
 
 .warning-rules-shell {
-  min-height: 1216px;
-  padding: 0 20px 24px;
+  padding: 0 var(--space-page-x) 24px;
   background: var(--c-bg-elevated);
-  border-radius: 10px;
-  box-shadow: 0 4px 10px rgba(229, 230, 235, 0.7);
+  border-radius: var(--radius-dialog);
+  box-shadow: var(--shadow-panel);
 }
 
 .page-head {
@@ -196,14 +191,14 @@ onMounted(loadRules)
 
 .page-actions {
   display: flex;
-  gap: 20px;
+  gap: 16px;
   justify-content: flex-end;
   flex-wrap: wrap;
   margin-left: auto;
 
   :deep(.el-button) {
     min-width: 90px;
-    height: 32px;
+    height: var(--h-control);
     margin: 0;
     border-radius: var(--radius-control);
   }
@@ -211,14 +206,10 @@ onMounted(loadRules)
 
 .group-band {
   position: relative;
-  padding: 0 20px 20px;
-  margin-bottom: 20px;
-  background: #f7f8fa;
-  border-radius: 10px;
-
-  &.two-col {
-    min-height: 456px;
-  }
+  padding: 0 var(--space-panel) var(--space-panel);
+  margin-bottom: var(--space-panel);
+  background: var(--c-table-stripe);
+  border-radius: var(--radius-dialog);
 }
 
 .group-head {
@@ -226,6 +217,8 @@ onMounted(loadRules)
   display: flex;
   align-items: center;
   justify-content: space-between;
+  cursor: pointer;
+  user-select: none;
 
   h2 {
     margin: 0;
@@ -236,22 +229,13 @@ onMounted(loadRules)
   }
 }
 
-.collapse-btn {
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: pointer;
-}
-
 .caret {
   display: inline-block;
   width: 0;
   height: 0;
   border-left: 7px solid transparent;
   border-right: 7px solid transparent;
-  border-bottom: 8px solid #8f99a6;
+  border-bottom: 8px solid var(--c-text-placeholder);
   transition: transform 0.15s ease;
 
   &.collapsed {
@@ -261,24 +245,40 @@ onMounted(loadRules)
 
 .group-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
+  gap: var(--space-panel);
+
+  &.three-col {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  &.toggle-col {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
 }
 
-.two-col .group-grid {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+@media (max-width: 1280px) {
+  .group-grid.three-col {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .group-grid.toggle-col {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .group-grid.three-col,
+  .group-grid.toggle-col {
+    grid-template-columns: 1fr;
+  }
 }
 
 .rule-card {
-  min-height: 180px;
-  padding: 0 20px 16px;
-  background: #fff;
-  border-radius: 10px;
-  box-shadow: 0 4px 10px rgba(229, 230, 235, 0.7);
-}
-
-.two-col .rule-card {
-  min-height: 180px;
+  min-height: 160px;
+  padding: 0 var(--space-panel) var(--space-panel);
+  background: var(--c-panel-bg);
+  border-radius: var(--radius-dialog);
+  box-shadow: var(--shadow-card);
 }
 
 .rule-card-head {
@@ -286,7 +286,7 @@ onMounted(loadRules)
   display: flex;
   align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid #e5e6eb;
+  border-bottom: 1px solid var(--c-border);
 
   strong {
     font-size: 16px;
@@ -296,14 +296,10 @@ onMounted(loadRules)
 }
 
 .rule-card-body {
-  padding-top: 24px;
+  padding-top: 20px;
   display: grid;
   grid-template-columns: 1fr;
-  gap: 28px;
-
-  &.is-single {
-    padding-top: 40px;
-  }
+  gap: 20px;
 }
 
 .rule-field {
@@ -312,10 +308,10 @@ onMounted(loadRules)
 
 .field-label {
   display: block;
-  margin-bottom: 18px;
+  margin-bottom: 12px;
   font-size: 14px;
   line-height: 20px;
-  color: #364560;
+  color: var(--c-text-secondary);
 }
 
 .range-editor {
@@ -330,24 +326,42 @@ onMounted(loadRules)
   }
 
   :deep(.el-input__wrapper) {
-    height: 32px;
+    height: var(--h-control);
     border-radius: var(--radius-control);
-    box-shadow: 0 0 0 1px #dcdfe6 inset;
   }
 }
 
 .dash {
   width: 9px;
   text-align: center;
+  color: var(--c-text-secondary);
 }
 
 em {
   font-style: normal;
   white-space: nowrap;
+  color: var(--c-text-secondary);
+}
+
+.toggle-card {
+  height: 56px;
+  padding: 0 var(--space-panel);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: var(--c-panel-bg);
+  border-radius: var(--radius-dialog);
+  box-shadow: var(--shadow-card);
+
+  strong {
+    font-size: 14px;
+    color: var(--c-text);
+    font-weight: 600;
+  }
 }
 
 :deep(.el-switch.is-checked .el-switch__core) {
-  background-color: #2f54eb;
-  border-color: #2f54eb;
+  background-color: var(--brand-primary);
+  border-color: var(--brand-primary);
 }
 </style>
