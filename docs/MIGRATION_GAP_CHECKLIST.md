@@ -15,19 +15,30 @@
 | 项 | 状态 | 说明 / commit |
 | --- | --- | --- |
 | 1. RBAC 权限体系 | ✅ 完成 | `permissions.js`/`auth`/`v-permission·v-role`/路由守卫/菜单过滤 — `feat(rbac)` |
-| 2. 实时全景楼层平面图 | ✅ 完成（**改用 Leaflet**） | 新仓库已集成 Leaflet(CRS.Simple，TrackDialog)，经确认复用而非引入 OpenLayers；新增 `FloorPlanMap.vue`，`RealtimeVitals` 替换 CSS 假网格 + 点击→轨迹 — `feat(query-map)`。基础查询页保持表格形态 |
+| 2. 实时全景楼层平面图 | ✅ 完成（**OpenLayers**） | `RealtimeVitals` 改用 `components/panorama/PanoramaMap.vue`（OpenLayers GeoJSON 楼层平面 + 房间状态卡 + Three.js 3D 人物 + 轨迹回放），替换旧版 CSS 假网格 — `feat(query-panorama)`。轨迹弹窗 `TrackDialog` 仍用 Leaflet 渲染回放小地图；基础查询页保持表格形态 |
 | 3. 导入/导出/批量 | ✅ 完成 | `ImportDialog`(含内联结果)/`BatchGenerateDialog`；老人/员工/房间接 import·export·template，床位接 batchGenerate — `feat(basic)` |
 | 4. 设备绑定 | ✅ 完成 | 手环→使用人(原已具备)；环境/雷达/AOA/网关→房间 bind·unbind + 绑定列；修复批量删除空操作 — `feat(device)` |
 | 5. HTTP 封装增强 | ✅ Blob 下载完成 | `request.js` 触发浏览器下载 + blob 通道 JSON 错误透传 — `feat(request)`。`HttpError`/按状态码跳错误页**从简**（新 UI 走内联 toast，避免回归） |
 | 6. 数据/模型层 | ✅ 完成 | VO normalizer 已内联各 `api/*.js`；per-entity store 经评估冗余，沿用 `useResourcePage` |
 | 7. utils | ✅ 按需 | 新增 `utils/exportCsv.js`；`date/deviceSort/ipLocation` 当前无消费方，未迁移 |
-| 8. 只读详情视图 | ◐ 部分 | 审计/分析/员工已有详情抽屉/查看；老人/房间/床位暂未补（`FormDialog` 已支持 readonly，可后续按需） |
+| 8. 只读详情视图 | ✅ 完成 | 审计/分析/员工已有；本轮补齐老人/床位（`FormDialog` readonly + `openView`）与房间（`el-descriptions` 只读详情）— `feat(basic)` |
 | 9. ESLint/Prettier | ⏸ 未做（可选） | 需新增配置并修复全量告警，体量较大，建议单独开 |
 | 10. config/enums 集中化 | ⏸ 未做 | 当前散落于 router meta/页面即可，复用度不足以集中 |
 | 11. 命名/环境变量 | ✅ 已核对 | 产品名全仓库一致“颐养智善智慧养老”；env 真后端 + dev 代理 `/api`→`172.22.195.26:8080` 正确 |
 | 12. 字体资源 | ⏸ 未做（可选） | 视觉还原项，按需 |
 
-**仍为占位/无后端端点（已诚实标注，未伪造）**：设备批量导入/导出（原后端无端点）；实时体征删除 `query.removeRealtime`、告警历史删除 `warning.removeHistory`、规则单项开关 `warning.toggleRule`（无对应端点，前端态）；角色增删改（RBAC 由代码预置，前端本地态）。
+**仍为占位/无后端端点（已诚实标注，未伪造）**：设备批量导入/导出（原后端无端点）；实时体征删除 `query.removeRealtime`、告警历史删除 `warning.removeHistory`、规则单项开关 `warning.toggleRule`（无对应端点，前端态，未接线到 UI）。
+
+**本轮补充（更新于 2026-06-01）**：
+- 只读详情（项 8）补齐：老人/床位走 `FormDialog` readonly + `useResourcePage.openView`；房间为 `el-descriptions` 只读弹窗 — `feat(basic)`。
+- RBAC 设置页对齐原仓库：移除角色页"假成功"的增删改/保存权限、权限页假保存，改为系统预置 RBAC（`utils/permissions.js`）的**只读展示**；`api/settings.js` 删除对应 no-op，保留 `settingUserApi`/`settingAuditApi` 真实接口 — `refactor(settings)`。
+- 手环佩戴状态/电量：对接 `POST /bracelet-devices/status`，列表展示佩戴中/未佩戴/离线 + 电量 — `feat(device-wearables)`。
+- 规则红线：强制真实后端（禁用 mock）、测试由用户执行、中文回复，已写入 `CLAUDE.md §0`。
+
+**本轮补充（更新于 2026-06-02）**：
+- 实时全景（项 2）改用 OpenLayers：新增 `components/panorama/`（`PanoramaMap` GeoJSON 楼层平面 + 房间状态卡 + Three.js 3D 人物 + 轨迹回放），替换旧 Leaflet 假网格 — `feat(query-panorama)`。
+- 预警规则/告警历史接真实后端：规则分组阈值编辑 + 保存/重置；历史筛选/CSV 导出/处理回执弹窗 — `feat(warning)`。
+- 新增个人中心页 `/profile`：经 `GET/PUT /auth/me` 查看与编辑用户名/邮箱/手机号，顶栏「个人中心」入口接入 — `feat(profile)`。
 
 ---
 
@@ -60,9 +71,9 @@
 | `/settings/permissions` | 1 | permission:manage |
 | `/settings/audit-login`、`/audit-operations` | 1,4 | audit:view |
 
-### 2. 实时全景 / 楼层平面地图（OpenLayers） `[L]`
+### 2. 实时全景 / 楼层平面地图（采用 OpenLayers，轨迹弹窗用 Leaflet） `[L]`
 - [ ] `package.json` 加回 `ol`
-- [ ] 移植 `components/FloorPlanMap.vue`（+ 必要的 `FloorPlanMapWithButtons.vue`）到 `components/common/`
+- [x] 改为新建 `components/panorama/PanoramaMap.vue`（OpenLayers，配 `RoomCard`/`PersonCard`/`MetricBubble`）；未沿用原仓库 `FloorPlanMap.vue`/`FloorPlanMapWithButtons.vue`
 - [ ] `views/query/RealtimeVitals.vue`：真实平面图替换 CSS 假网格 + 点位 + 点击老人 → 轨迹回放（`POST /api/panorama/trajectory`）+ 体征趋势（`TrendDialog` / `POST /api/panorama/trend`）
 - [ ] `views/query/RealtimeEnvironment.vue`：同套地图 + 环境指标/趋势
 - [ ] 复用 `components/common/TrackDialog.vue` 做轨迹弹窗
