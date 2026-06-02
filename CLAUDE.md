@@ -2,6 +2,13 @@
 
 本文档是 Claude Code 在本仓库工作时**必须遵守**的强约束。读完再动手。
 
+## 0. 数据与协作红线（最高优先级，覆盖其余所有条目）
+
+- **强制真实数据 / 真实后端**：开发与联调一律对接真实后端（`VITE_USE_MOCK=false`，经 dev 代理 `/api` → `API_PROXY_TARGET`）。**禁止以 mock 模式开发、启动或验证**（不得 `VITE_USE_MOCK=true npm run dev`，不得为"跑通"临时改 mock）。`src/mock/*` 仅作历史保留，不作为功能验收依据。
+- **测试由用户亲自执行**：Claude **只负责写代码并说明改动**，不替用户做应用级测试——不启动 dev server，不用 `mcp__chrome-devtools__*` 导航 / 截图 / 点按来"验收"。需要验证时，用清单把"改了什么、对应路由、点哪些按钮、预期现象"告诉用户，由用户在真实后端环境自测。
+- **Claude 必须做的自检**：`npm run build` 通过（编译 / 导入无错）；并对改动文件静态自审（模板引用的 `<script setup>` 变量 / 函数均已定义、`api/*.js` 端点与原仓库 `elderlycare-front/src/api/*` 契约一致、复用 `common/` 组件、无硬编码色值）。静态自检不算"代测"，仍须执行。
+- **回复语言**：与用户交流一律用**中文**。
+
 ## 1. 视觉一致 + 组件优先（最高优先级）
 
 **所有页面以 Element Plus 通用组件 + `src/components/common/` 为骨架；Sketch 原型作为视觉参考，提供配色、字号、间距、语义、关键分区结构。禁止为了 100% 像素还原而绕开通用组件自己手写表格、筛选、弹窗。**
@@ -54,7 +61,7 @@
 - 允许引入必要的 Vue 3 三方包，但必须解决真实问题、与现有栈兼容，并先按第 5 节使用 Context7 MCP 查明用法
 - 路由：vue-router 4，`createWebHistory`
 - 状态：Pinia + `pinia-plugin-persistedstate@^3.2.3`（4.x 与 pinia 2 不兼容，固定 3.x）
-- 网络：axios，统一通过 `@/api/request` 调用；mock 由 `VITE_USE_MOCK=true` 控制
+- 网络：axios，统一通过 `@/api/request` 调用；`VITE_USE_MOCK` 仅为历史机制，按 §0 一律 `false`、禁用 mock
 - 时间：dayjs；图表：echarts + vue-echarts；通用工具：@vueuse/core
 
 目录树以现状为准，新增模块按 `views/{module}/`、`api/{module}.js`、`mock/{module}.mock.js` 三件套放置。
@@ -72,7 +79,7 @@
 
 - 多页面/多模块开发必须使用 subagent 并行拆分；主会话负责共享上下文、任务边界、最终集成和验收
 - Subagent 启动前，主会话必须明确：路由、Sketch 画板 ID、目标文件、API/mock 边界、可写范围、验收标准
-- Subagent **只写自己负责的 view + api + mock 三件套**，不修改 router/stores/layout/共享组件/全局样式等共享代码
+- Subagent **只写自己负责的 view + api**（真实数据下不再要求新增 mock，见 §0），不修改 router/stores/layout/共享组件/全局样式等共享代码
 - Subagent 启动后第一步必须用 Sketch MCP 取目标画板截图，并读取关键图层 frame/style/text（见第 1 节）
 - Subagent 交付时必须说明：使用的 Sketch 画板 ID、读取的关键视觉数据、修改文件范围、是否需要共享代码支持
 - 如 Subagent 发现需要扩展共享组件或改共享代码，必须挂起该部分改动、交回主会话处理
@@ -86,14 +93,17 @@
 
 ## 6. 验收要求
 
-每次交付必须满足：
+职责划分见 §0：**Claude 负责写码与自检，用户负责应用级测试**。
 
-1. `npm run build` 通过，控制台无报错
-2. 用 `mcp__chrome-devtools__navigate_page` 遍历所有新增/修改路由
-3. 与对应 Sketch 截图比对：**语义、分区、配色、关键交互一致即可**；EP 默认控件形态、栅格行高、字体抗锯齿等差异允许保留；视觉差异超过 token 能力时在 commit / PR 描述里记录原因
-4. `mcp__chrome-devtools__list_console_messages` 返回 0 个 error
-5. 关键交互（搜索/分页/新增/编辑/删除/弹窗）至少手测一次
-6. **复用率自检**：本页若包含筛选区 / 表格 / 弹窗 / 统计卡片，必须确认已使用 `common/` 对应组件，无未授权的轮子
+每次交付前，Claude 必须满足：
+
+1. `npm run build` 通过，无编译 / 导入报错
+2. 静态自审：模板引用的变量 / 函数都已在 `<script setup>` 定义；`api/*.js` 端点与原仓库 `elderlycare-front/src/api/*` 契约一致；错误提示交给 `request` 拦截器统一处理
+3. **复用率自检**：本页若含筛选区 / 表格 / 弹窗 / 统计卡片，确认已用 `common/` 对应组件，无未授权的轮子
+4. 与对应 Sketch 截图比对语义、分区、配色、关键交互（EP 默认控件形态、栅格行高、抗锯齿差异允许保留）；差异超过 token 能力时在 commit 描述里记录原因
+5. 交付时给用户一份**自测清单**：改动文件、涉及路由、关键交互步骤（搜索/分页/新增/编辑/删除/弹窗）、预期现象——由用户在真实后端环境（`VITE_USE_MOCK=false`）亲自验证
+
+> 不再由 Claude 用 `mcp__chrome-devtools__*` 启动 / 导航 / 截图做应用级验收；如需排查可读代码与构建产物，但运行态测试归用户（见 §0）。
 
 ## 7. 阶段化交付与 Git 提交节奏
 
