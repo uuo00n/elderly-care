@@ -1,37 +1,117 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
-import { Refresh, Search, Setting } from '@element-plus/icons-vue'
-import FloorPlanMap from '@/components/common/FloorPlanMap.vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { ElMessage } from 'element-plus'
+import { Refresh, Search, Star } from '@element-plus/icons-vue'
+import dayjs from 'dayjs'
+import PanoramaMap from '@/components/panorama/PanoramaMap.vue'
+import TrendDialog from '@/components/common/TrendDialog.vue'
 import TrackDialog from '@/components/common/TrackDialog.vue'
 import { fetchDicts } from '@/api/dict'
 import { queryApi } from '@/api/query'
 
-const loading = ref(false)
-const data = ref({ buildings: [], floors: [], sources: [], current: {}, markers: [], environments: [] })
-const dicts = ref({ building: [], floor: [], source: [] })
-const defaults = { building: 'A', floor: 1, source: 'bluetooth-aoa', keyword: '' }
-const filters = reactive({ ...defaults })
-
-const title = computed(() => `${filters.building}1栋 - ${filters.floor} 楼  全景视图`)
-const markers = computed(() => [...(data.value.markers || []), ...(data.value.environments || []).map((item) => ({ ...item, type: 'environment' }))])
-const hasMarkers = computed(() => markers.value.length > 0)
-
-const track = reactive({ visible: false, row: null })
-
-function onMarkerClick(m) {
-  if (!m || m.type === 'environment') return
-  track.row = m
-  track.visible = true
+const STORAGE_KEY = 'realtimeVitalsDefault'
+const HEALTH_METRICS = ['bp', 'hr', 'spo2']
+const trendTitleMap = {
+  bp: '血压趋势', hr: '心率趋势', spo2: '血氧趋势',
+  temperature: '温度趋势', humidity: '湿度趋势', co2: '二氧化碳趋势', hcho: '甲醛趋势',
 }
 
-function fetchTrack() {
+const loading = ref(false)
+const rooms = ref([])
+const elders = ref([])
+const dicts = ref({ building: [], floor: [], source: [] })
+const defaults = { building: 'A', floor: 1, source: 'bluetooth-aoa' }
+const filters = reactive({ ...defaults })
+
+const title = computed(() => {
+  const b = dicts.value.building.find((x) => x.value === filters.building)
+  return `${b?.label || filters.building} - ${filters.floor} 楼全景视图`
+})
+
+// ---- 趋势弹窗：复用 common/TrendDialog，按指标/对象拉取 /panorama/trend ----
+const trend = reactive({ visible: false, title: '趋势', metric: '', ctx: null })
+
+function trendLabel(ts, granularity) {
+  const d = dayjs(Number(ts))
+  if (granularity === 'hour') return d.format('MM-DD HH:00')
+  if (granularity === 'month') return d.format('YYYY-MM')
+  return d.format('MM-DD')
+}
+
+function normalizeTrend(metric, data, granularity) {
+  if (metric === 'bp') {
+    const sbp = data?.sbp || data?.series?.sbp || []
+    const dbp = data?.dbp || data?.series?.dbp || []
+    const times = [...new Set([...sbp, ...dbp].map((p) => p.time))].sort((a, b) => Number(a) - Number(b))
+    const sMap = new Map(sbp.map((p) => [p.time, p.value]))
+    const dMap = new Map(dbp.map((p) => [p.time, p.value]))
+    return {
+      labels: times.map((t) => trendLabel(t, granularity)),
+      systolic: times.map((t) => sMap.get(t) ?? null),
+      diastolic: times.map((t) => dMap.get(t) ?? null),
+    }
+  }
+  const points = (data?.points || []).slice().sort((a, b) => Number(a.time) - Number(b.time))
+  return {
+    labels: points.map((p) => trendLabel(p.time, granularity)),
+    ys: points.map((p) => p.value),
+  }
+}
+
+function trendFetcher({ metric, range, granularity }) {
+  const grain = granularity || 'hour'
+  const span = range === '1d' ? 1 : range === '30d' ? 30 : 7
+  const endTime = Date.now()
+  const startTime = endTime - span * 24 * 60 * 60 * 1000
+  const ctx = trend.ctx || {}
+  const params = { metric, startTime, endTime, granularity: grain }
+  if (HEALTH_METRICS.includes(metric)) {
+    params.targetType = 'ELDER'
+    params.personId = ctx.elderId
+    if (!params.personId) return Promise.resolve({ labels: [], ys: [] })
+  } else {
+    params.targetType = 'ROOM'
+    const room = rooms.value.find((r) => String(r.roomNumber) === String(ctx.room ?? ctx.roomNumber))
+    params.roomId = room?.roomId
+    if (!params.roomId) return Promise.resolve({ labels: [], ys: [] })
+  }
+  return queryApi.trend(params).then((data) => normalizeTrend(metric, data, grain))
+}
+
+function openTrend(detail) {
+  const metric = detail?.metricId
+  if (!metric || metric === 'gender') return
+  trend.metric = metric
+  trend.ctx = detail?.context || {}
+  trend.title = trendTitleMap[metric] || '指标趋势'
+  trend.visible = true
+}
+
+// ---- 轨迹弹窗：复用 common/TrackDialog，POST /panorama/trajectory ----
+const track = reactive({ visible: false, row: null })
+
+function trackFetcher(params) {
   return queryApi.track({
-    personId: track.row?.id,
-    name: track.row?.name,
-    trackSource: filters.source,
+    personId: track.row?.elderId || params.personId,
+    personType: 'ELDER',
+    trackSource: params.trackSource,
+    startTime: params.startTime,
+    endTime: params.endTime,
   })
 }
 
+function openTrajectory(detail) {
+  const ctx = detail?.context || {}
+  const elderId = ctx.elderId || ctx.id
+  if (!elderId) return
+  track.row = { elderId, name: ctx.name || '', roomNumber: ctx.roomNumber || '' }
+  track.visible = true
+}
+
+function onOpenTrend(e) { openTrend(e?.detail) }
+function onOpenTrajectory(e) { openTrajectory(e?.detail) }
+
+// ---- 数据加载 ----
 async function loadDicts() {
   const res = await fetchDicts(['building', 'floor'])
   dicts.value = {
@@ -39,24 +119,24 @@ async function loadDicts() {
     floor: res.floor || [],
     source: [
       { value: 'bluetooth-aoa', label: '蓝牙AOA' },
-      { value: 'uwb', label: 'UWB' },
       { value: 'radar', label: '毫米波雷达' },
+      { value: 'gps', label: '手环GPS' },
     ],
+  }
+  if (!dicts.value.building.some((b) => b.value === filters.building) && dicts.value.building[0]) {
+    filters.building = dicts.value.building[0].value
   }
 }
 
 async function load() {
   loading.value = true
   try {
-    data.value = await queryApi.panorama(filters)
+    const { rooms: rs, elders: es } = await queryApi.sceneData(filters)
+    rooms.value = rs
+    elders.value = es
   } finally {
     loading.value = false
   }
-}
-
-function setDefault() {
-  Object.assign(filters, defaults)
-  load()
 }
 
 function reset() {
@@ -64,320 +144,203 @@ function reset() {
   load()
 }
 
+function setDefault() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...filters }))
+  ElMessage.success('已设为默认视图')
+}
+
 onMounted(async () => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    if (raw) Object.assign(filters, JSON.parse(raw))
+  } catch { /* ignore */ }
   await loadDicts()
   await load()
+  window.addEventListener('open-trend', onOpenTrend)
+  window.addEventListener('open-trajectory', onOpenTrajectory)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('open-trend', onOpenTrend)
+  window.removeEventListener('open-trajectory', onOpenTrajectory)
 })
 </script>
 
 <template>
-  <div class="query-page">
-    <section class="query-card vitals-card" v-loading="loading">
-      <div class="filter-row panorama-filter">
-        <label>
-          <span>楼栋</span>
-          <select v-model="filters.building">
-            <option v-for="item in dicts.building" :key="item.value" :value="item.value">{{ item.label }}</option>
-          </select>
-        </label>
-        <label>
-          <span>楼层</span>
-          <select v-model="filters.floor">
-            <option v-for="item in dicts.floor" :key="item.value" :value="item.value">{{ item.label }}</option>
-          </select>
-        </label>
-        <label>
-          <span>轨迹来源</span>
-          <select v-model="filters.source">
-            <option v-for="item in dicts.source" :key="item.value" :value="item.value">{{ item.label }}</option>
-          </select>
-        </label>
-        <label>
-          <span>关键字</span>
-          <input v-model.trim="filters.keyword" placeholder="姓名/房间/指标" @keyup.enter="load" />
-        </label>
-        <el-button type="primary" :icon="Search" class="query-btn" @click="load">查询</el-button>
-        <div class="page-actions filter-actions">
-          <el-button :icon="Refresh" @click="reset">重置</el-button>
-          <el-button :icon="Setting" @click="setDefault">设为默认</el-button>
-        </div>
+  <div class="vitals-page">
+    <section class="filter-card">
+      <div class="field">
+        <span class="label">楼栋</span>
+        <el-select v-model="filters.building" style="width: 180px">
+          <el-option v-for="b in dicts.building" :key="b.value" :label="b.label" :value="b.value" />
+        </el-select>
       </div>
-
-      <div class="panorama-head">
-        <h2>{{ title }}</h2>
-        <div class="legend">
-          <span class="avatar elder"></span><span>老人</span>
-          <span class="avatar staff"></span><span>照护人员</span>
-          <span class="dot normal"></span><span>环境指标正常</span>
-          <span class="dot warning"></span><span>环境指标异常</span>
-        </div>
+      <div class="field">
+        <span class="label">楼层</span>
+        <el-select v-model="filters.floor" style="width: 140px">
+          <el-option v-for="f in dicts.floor" :key="f.value" :label="f.label" :value="f.value" />
+        </el-select>
       </div>
-
-      <div class="panorama-box">
-        <FloorPlanMap
-          class="floor-map"
-          :markers="markers"
-          :floor="Number(filters.floor)"
-          @marker-click="onMarkerClick"
-        />
-        <el-empty v-if="!hasMarkers" class="map-empty" description="暂无全景定位数据" />
+      <div class="field">
+        <span class="label">数据来源</span>
+        <el-select v-model="filters.source" style="width: 160px">
+          <el-option v-for="s in dicts.source" :key="s.value" :label="s.label" :value="s.value" />
+        </el-select>
+      </div>
+      <div class="actions">
+        <el-button type="primary" :icon="Search" @click="load">查询</el-button>
+        <el-button :icon="Refresh" @click="reset">重置</el-button>
+        <el-button :icon="Star" @click="setDefault">设为默认</el-button>
       </div>
     </section>
 
+    <section class="map-card" v-loading="loading">
+      <div class="map-head">
+        <h2>{{ title }}</h2>
+        <div class="legend">
+          <span class="item"><i class="dot elder" />老人</span>
+          <span class="item"><i class="dot caregiver" />照护人员</span>
+          <span class="sep" />
+          <span class="item"><i class="box normal" />环境正常</span>
+          <span class="item"><i class="box abnormal" />异常/告警</span>
+          <span class="item"><i class="box offline" />离线</span>
+        </div>
+      </div>
+      <div class="map-box">
+        <PanoramaMap :rooms="rooms" :elders="elders" />
+      </div>
+    </section>
+
+    <TrendDialog
+      v-model="trend.visible"
+      :title="trend.title"
+      :metric="trend.metric"
+      :fetcher="trendFetcher"
+      width="900px"
+    />
     <TrackDialog
       v-model="track.visible"
-      :title="`${track.row?.name || ''}行动轨迹`"
-      :person-id="track.row?.id"
-      :fetcher="fetchTrack"
-      width="860px"
+      :title="`${track.row?.name || ''} 行动轨迹`"
+      :person-id="track.row?.elderId"
+      :fetcher="trackFetcher"
+      width="980px"
     />
   </div>
 </template>
 
 <style lang="scss" scoped>
-.query-page {
-  min-width: 0;
-  min-height: calc(100vh - var(--h-header) - var(--h-tabs) - 32px);
-  margin: 4px;
-}
-.query-card {
-  min-width: 0;
-  min-height: calc(100vh - var(--h-header) - var(--h-tabs) - 40px);
-  background: #fff;
-  border-radius: 10px;
-  padding: 20px;
-}
-.filter-row {
+.vitals-page {
+  min-height: 100%;
+  padding: 0 4px 4px;
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px 12px;
-}
-.panorama-filter {
-  width: 100%;
-}
-label {
-  display: flex;
-  flex: 0 1 300px;
-  align-items: center;
-  gap: 10px;
-  color: #364560;
-  font-size: 14px;
-}
-label span {
-  flex: 0 0 auto;
-  min-width: max-content;
-  text-align: right;
-  white-space: nowrap;
-  word-break: keep-all;
-}
-select {
-  width: 100%;
-  min-width: 0;
-  height: 32px;
-  border: 1px solid #d9dee8;
-  border-radius: var(--radius-control);
-  padding: 0 28px 0 10px;
-  color: #364560;
-  background: #fff;
-  outline: none;
-}
-input {
-  width: 100%;
-  min-width: 0;
-  height: 32px;
-  border: 1px solid #d9dee8;
-  border-radius: var(--radius-control);
-  padding: 0 10px;
-  color: #364560;
-  background: #fff;
-  outline: none;
-  box-sizing: border-box;
-}
-.query-btn {
-  flex: 0 0 auto;
-  min-width: 72px;
-  padding: 0;
+  flex-direction: column;
+  gap: 16px;
 }
 
-.filter-actions {
-  flex: 1 1 auto;
-  min-width: 180px;
-}
-.panorama-head {
+.filter-card {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 28px;
-  margin-top: 15px;
-  min-height: 40px;
+  gap: 16px 24px;
+  padding: 16px 20px;
+  background: var(--c-bg-elevated);
+  border-radius: 10px;
+  box-shadow: 0 4px 10px rgba(229, 230, 235, 0.7);
 }
-h2 {
-  flex: 0 0 auto;
-  margin: 0;
-  font-size: 16px;
-  font-weight: 600;
-  color: #364560;
+
+.field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  .label {
+    flex: 0 0 auto;
+    min-width: max-content;
+    color: #364560;
+    font-size: 14px;
+    white-space: nowrap;
+    word-break: keep-all;
+  }
 }
+
+.actions {
+  display: flex;
+  gap: 10px;
+  margin-left: auto;
+  flex-wrap: wrap;
+
+  :deep(.el-button) {
+    min-width: 88px;
+    border-radius: var(--radius-control);
+  }
+}
+
+.map-card {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 20px 20px;
+  background: var(--c-bg-elevated);
+  border-radius: 10px;
+  box-shadow: 0 4px 10px rgba(229, 230, 235, 0.7);
+}
+
+.map-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+
+  h2 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--c-text);
+  }
+}
+
 .legend {
   display: flex;
-  flex: 1;
+  align-items: center;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  margin-left: 218px;
+  gap: 14px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: #f7f8fa;
   color: #364560;
-  font-size: 14px;
-}
-.avatar {
-  width: 18px;
-  height: 18px;
-  border: 1px solid #00bc8b;
-  border-radius: 50%;
-  background: linear-gradient(#fff, #e9f8f4);
-}
-.avatar.staff { margin-left: 28px; }
-.dot {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  margin-left: 28px;
-}
-.dot.normal { background: #00bc8b; }
-.dot.warning { background: #fc7d28; }
-.panorama-box {
-  position: relative;
-  width: 100%;
-  min-width: 0;
-  height: calc(100vh - var(--h-header) - var(--h-tabs) - 205px);
-  min-height: 520px;
-  margin-top: 16px;
-  background:
-    linear-gradient(90deg, rgba(217, 222, 232, 0.6) 1px, transparent 1px) 0 0 / 72px 72px,
-    linear-gradient(rgba(217, 222, 232, 0.6) 1px, transparent 1px) 0 0 / 72px 72px,
-    #f2f3f5;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  color: #364560;
-  font-size: 16px;
-  font-weight: 600;
-  overflow: hidden;
-}
-.panorama-box.empty {
-  background: #f2f3f5;
-}
-.floor-map {
-  position: absolute;
-  inset: 0;
-}
-.map-empty {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: rgba(242, 243, 245, 0.7);
-  pointer-events: none;
-}
-.floor-shell {
-  position: relative;
-  width: calc(100% - 56px);
-  min-width: 0;
-  height: calc(100% - 48px);
-  border: 2px solid #ccd3df;
-  background: rgba(255, 255, 255, 0.7);
-}
-.room-grid {
-  display: grid;
-  min-width: 0;
-  grid-template-columns: repeat(5, 1fr);
-  grid-template-rows: repeat(2, 1fr);
-  height: 100%;
-}
-.room-cell {
-  min-width: 0;
-  display: flex;
-  align-items: flex-start;
-  justify-content: flex-start;
-  border-right: 1px solid #d9dee8;
-  border-bottom: 1px solid #d9dee8;
-  padding: 12px;
-  color: #9aa5b5;
   font-size: 13px;
-  font-weight: 500;
+
+  .item { display: inline-flex; align-items: center; gap: 6px; }
+  .sep { width: 1px; height: 16px; background: #d9dee8; }
+
+  .dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid currentColor;
+  }
+  .dot.elder { color: #7c3aed; background: #ede9fe; }
+  .dot.caregiver { color: #2f54eb; background: #edf2ff; }
+
+  .box {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+    border: 1px solid #cbd5e1;
+  }
+  .box.normal { background: #ecfdf5; border-color: #6ee7b7; }
+  .box.abnormal { background: #fff7ed; border-color: #fdba74; }
+  .box.offline { background: #f1f5f9; border-color: #cbd5e1; }
 }
-.room-cell:nth-child(5n) {
-  border-right: 0;
-}
-.room-cell:nth-child(n + 6) {
-  border-bottom: 0;
-}
-.map-marker {
-  position: absolute;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 74px;
-  height: 28px;
-  transform: translate(-50%, -50%);
-  border: 0;
-  border-radius: 14px;
-  padding: 0 9px;
-  color: #364560;
-  background: #fff;
-  box-shadow: 0 4px 12px rgba(37, 52, 75, 0.16);
-  cursor: default;
-}
-.marker-dot {
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  flex: 0 0 auto;
-}
-.marker-label {
-  max-width: 84px;
+
+.map-box {
+  flex: 1;
+  min-height: 560px;
+  height: calc(100vh - var(--h-header) - var(--h-tabs) - 230px);
+  border-radius: 12px;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 12px;
-  font-weight: 500;
-}
-.map-marker.elder .marker-dot {
-  border: 1px solid #00bc8b;
-  background: linear-gradient(#fff, #e9f8f4);
-}
-.map-marker.staff .marker-dot {
-  border: 1px solid #2f54eb;
-  background: #edf2ff;
-}
-.map-marker.environment.normal .marker-dot {
-  background: #00bc8b;
-}
-.map-marker.environment.warning .marker-dot,
-.map-marker.warning .marker-dot {
-  background: #fc7d28;
-}
-
-@media (max-width: 1500px) {
-  label {
-    flex-basis: 268px;
-  }
-
-  .legend {
-    margin-left: 120px;
-  }
-}
-
-@media (max-width: 1280px) {
-  .panorama-head {
-    align-items: flex-start;
-  }
-
-  .legend {
-    width: 100%;
-    margin-left: 0;
-  }
 }
 </style>

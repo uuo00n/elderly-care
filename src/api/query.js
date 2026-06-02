@@ -82,6 +82,24 @@ export const queryApi = {
       trackType,
     }).then(mapScene)
   },
+  // 全景场景原始数据：返回 { rooms, elders }，供 OpenLayers 全景地图组件直接消费
+  async sceneData(params = {}) {
+    const buildingId = await resolveBuildingId(params.buildingId || params.building)
+    const trackType = trackTypeMap[params.trackType || params.source] || 'BLUETOOTH'
+    const data = await request.get('/panorama/scene', {
+      buildingId,
+      floor: params.floor,
+      trackType,
+    })
+    const rooms = Array.isArray(data) ? data : data?.rooms || []
+    const elders = []
+    rooms.forEach((room) => {
+      ;(room.elders || []).forEach((elder) => {
+        elders.push({ ...elder, _roomNumber: room.roomNumber, roomId: room.roomId })
+      })
+    })
+    return { rooms, elders }
+  },
   realtimeList(params = {}) {
     return request.get('/panorama/basic-query', pageParams({
       buildingId: params.buildingId || params.building,
@@ -98,23 +116,33 @@ export const queryApi = {
   trend(params = {}) {
     const now = Date.now()
     return request.post('/panorama/trend', {
-      metric: params.metric || 'bloodPressure',
-      targetType: params.targetType || 'person',
+      metric: params.metric || 'bp',
+      targetType: params.targetType || 'ELDER',
       personId: params.personId || params.id,
       roomId: params.roomId,
       startTime: params.startTime || now - 7 * 24 * 60 * 60 * 1000,
       endTime: params.endTime || now,
-      granularity: params.granularity || params.grain || 'day',
+      granularity: params.granularity || params.grain || 'hour',
     })
   },
   track(params = {}) {
     const now = Date.now()
+    const trackSource = trackTypeMap[params.trackSource || params.source] || 'RADAR'
+    const personType = String(params.personType || 'ELDER').toUpperCase()
     return request.post('/panorama/trajectory', {
       personId: params.personId || params.id,
-      personType: params.personType || 'elder',
-      trackSource: params.trackSource || 'all',
+      personType,
+      trackSource,
       startTime: params.startTime || now - 24 * 60 * 60 * 1000,
       endTime: params.endTime || now,
+    }).then((data) => {
+      const points = (data?.points || []).map((p) => ({
+        time: p.time,
+        x: p.position?.x ?? p.x,
+        y: p.position?.y ?? p.y,
+        srid: p.position?.srid ?? p.srid,
+      }))
+      return { points }
     })
   },
   scene(params) {

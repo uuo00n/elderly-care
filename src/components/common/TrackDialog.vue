@@ -1,6 +1,6 @@
 <script setup>
 import { ref, watch, onBeforeUnmount } from 'vue'
-import { Refresh, VideoPause, VideoPlay } from '@element-plus/icons-vue'
+import { Refresh, Search, VideoPause, VideoPlay } from '@element-plus/icons-vue'
 
 const props = defineProps({
   modelValue: { type: Boolean, default: false },
@@ -18,6 +18,14 @@ const points = ref([])
 const playing = ref(false)
 const currentIdx = ref(0)
 const speed = ref(1)
+const source = ref('RADAR')
+const timeRange = ref([])
+
+const sourceOptions = [
+  { label: '蓝牙', value: 'BLUETOOTH' },
+  { label: '雷达', value: 'RADAR' },
+  { label: 'GPS', value: 'GPS' },
+]
 
 let leafletMod = null
 let map = null
@@ -29,6 +37,10 @@ watch(() => props.modelValue, (v) => { visible.value = v })
 watch(visible, async (v) => {
   emit('update:modelValue', v)
   if (v) {
+    if (!Array.isArray(timeRange.value) || timeRange.value.length !== 2) {
+      const now = Date.now()
+      timeRange.value = [new Date(now - 30 * 60 * 1000), new Date(now)]
+    }
     await loadLeaflet()
     setTimeout(() => { initMap(); loadTrack() }, 80)
   } else {
@@ -36,6 +48,40 @@ watch(visible, async (v) => {
     destroyMap()
   }
 })
+
+function rangeMs() {
+  const r = timeRange.value
+  if (Array.isArray(r) && r.length === 2 && r[0] && r[1]) {
+    return { startTime: new Date(r[0]).getTime(), endTime: new Date(r[1]).getTime() }
+  }
+  const now = Date.now()
+  return { startTime: now - 30 * 60 * 1000, endTime: now }
+}
+
+async function loadTrack() {
+  if (!props.fetcher) {
+    points.value = []
+    drawAll()
+    return
+  }
+  loading.value = true
+  try {
+    const { startTime, endTime } = rangeMs()
+    const res = await props.fetcher({ personId: props.personId, trackSource: source.value, startTime, endTime })
+    points.value = res?.points || []
+    drawAll()
+  } catch {
+    points.value = []
+    drawAll()
+  } finally {
+    loading.value = false
+  }
+}
+
+function query() {
+  stop()
+  loadTrack()
+}
 
 async function loadLeaflet() {
   if (leafletMod) return
@@ -53,25 +99,6 @@ function destroyMap() {
   if (map) { map.remove(); map = null }
   pathLayer = null
   markerLayer = null
-}
-
-async function loadTrack() {
-  if (!props.fetcher) {
-    points.value = []
-    drawAll()
-    return
-  }
-  loading.value = true
-  try {
-    const res = await props.fetcher({ personId: props.personId })
-    points.value = res?.points || []
-    drawAll()
-  } catch {
-    points.value = []
-    drawAll()
-  } finally {
-    loading.value = false
-  }
 }
 
 function drawAll() {
@@ -124,6 +151,22 @@ onBeforeUnmount(() => { stop(); destroyMap() })
     append-to-body
     destroy-on-close
   >
+    <div class="query-row">
+      <span class="lbl">轨迹来源</span>
+      <el-select v-model="source" style="width: 120px" @change="query">
+        <el-option v-for="o in sourceOptions" :key="o.value" :label="o.label" :value="o.value" />
+      </el-select>
+      <span class="lbl">时间范围</span>
+      <el-date-picker
+        v-model="timeRange"
+        type="datetimerange"
+        range-separator="至"
+        start-placeholder="开始时间"
+        end-placeholder="结束时间"
+        style="width: 360px"
+      />
+      <el-button type="primary" :icon="Search" @click="query">查询轨迹</el-button>
+    </div>
     <div class="controls">
       <el-button v-if="!playing" type="primary" :icon="VideoPlay" :disabled="!points.length" @click="play">播放</el-button>
       <el-button v-else :icon="VideoPause" @click="stop">暂停</el-button>
@@ -141,6 +184,7 @@ onBeforeUnmount(() => { stop(); destroyMap() })
 
 <style lang="scss" scoped>
 .controls { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; .lbl { font-size: 13px; color: #364560; white-space: nowrap; word-break: keep-all; } .idx { color: #677280; font-size: 12px; } }
+.query-row { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; .lbl { font-size: 13px; color: #364560; white-space: nowrap; word-break: keep-all; } }
 .map-wrap { position: relative; height: 420px; }
 .map { width: 100%; height: 420px; background: #f5f7fa; border-radius: 4px; }
 .empty {
