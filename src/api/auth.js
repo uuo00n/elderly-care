@@ -20,4 +20,13 @@ export function currentUser() {
   return request.get('/auth/me')
 }
 
-export default { login, register, logout, profile, currentUser }
+// 修改当前登录用户资料：PUT /api/auth/me（UserProfileUpdateDTO：username/email/phoneNumber）
+export function updateProfile(payload) {
+  return request.put('/auth/me', {
+    username: payload.username,
+    email: payload.email,
+    phoneNumber: payload.phoneNumber,
+  })
+}
+
+export default { login, register, logout, profile, currentUser, updateProfile }

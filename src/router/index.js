@@ -120,6 +120,11 @@ const businessRoutes = [
     component: () => import('@/views/settings/AuditOperations.vue'),
     meta: { title: '系统操作审计', parent: 'settings', icon: 'EditPen', menu: true, requiredRoles: [1, 4], requiredPermissions: ['audit:view'] },
   },
+  {
+    path: '/profile',
+    component: () => import('@/views/profile/ProfileCenter.vue'),
+    meta: { title: '个人中心', menu: false },
+  },
 ]
 
 const routes = [

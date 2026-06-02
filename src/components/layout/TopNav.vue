@@ -33,6 +33,11 @@ async function handleLogout() {
   await auth.logout()
   router.replace('/login')
 }
+
+function onCommand(cmd) {
+  if (cmd === 'profile') router.push('/profile')
+  else if (cmd === 'logout') handleLogout()
+}
 </script>
 
 <template>
@@ -57,7 +62,7 @@ async function handleLogout() {
         <el-icon :size="18"><Bell /></el-icon>
         <span class="dot" />
       </div>
-      <el-dropdown trigger="click" @command="(cmd) => cmd === 'logout' && handleLogout()">
+      <el-dropdown trigger="click" @command="onCommand">
         <div class="user">
           <el-avatar :size="32" class="avatar" :src="avatarUrl">
             {{ (auth.user?.name || auth.user?.username || '管')[0] }}
@@ -67,7 +72,7 @@ async function handleLogout() {
         </div>
         <template #dropdown>
           <el-dropdown-menu>
-            <el-dropdown-item :icon="UserIcon">个人中心</el-dropdown-item>
+            <el-dropdown-item :icon="UserIcon" command="profile">个人中心</el-dropdown-item>
             <el-dropdown-item :icon="SwitchButton" divided command="logout">退出登录</el-dropdown-item>
           </el-dropdown-menu>
         </template>
