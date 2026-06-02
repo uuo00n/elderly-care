@@ -39,7 +39,9 @@ const rules = {
   bedNo: [{ required: true, message: '请输入床位号', trigger: 'blur' }],
 }
 
-const dialogTitle = computed(() => (dialog.mode === 'edit' ? '编辑床位' : '添加床位'))
+const dialogTitle = computed(() =>
+  dialog.mode === 'view' ? '查看床位' : dialog.mode === 'edit' ? '编辑床位' : '添加床位',
+)
 
 const filterFields = computed(() => [
   { prop: 'building', label: '楼幢信息', type: 'select', options: buildingOpts.value, width: '296px' },
@@ -88,6 +90,10 @@ function openCreate() {
 
 function openEdit(row) {
   page.openEdit(row)
+}
+
+function openView(row) {
+  page.openView(row)
 }
 
 function save(payload) {
@@ -156,6 +162,7 @@ onMounted(async () => {
         @page-change="page.onPageChange"
       >
         <template #actions="{ row }">
+          <el-button link type="primary" class="table-link" @click="openView(row)">查看</el-button>
           <el-button link type="primary" class="table-link" @click="openEdit(row)">编辑</el-button>
           <el-button link type="danger" class="table-link delete-link" @click="remove(row)">删除</el-button>
         </template>
@@ -168,6 +175,7 @@ onMounted(async () => {
       :fields="formFields"
       :data="form"
       :rules="rules"
+      :readonly="dialog.mode === 'view'"
       :loading="dialog.loading"
       width="400px"
       class="bed-dialog"

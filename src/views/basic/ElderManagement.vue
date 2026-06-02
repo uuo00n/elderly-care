@@ -64,7 +64,9 @@ const columns = [
   { prop: 'emergencyPhone', label: '联系电话', width: 180 },
 ]
 
-const dialogTitle = computed(() => (dialog.mode === 'edit' ? '编辑老人信息' : '添加老人信息'))
+const dialogTitle = computed(() =>
+  dialog.mode === 'view' ? '查看老人信息' : dialog.mode === 'edit' ? '编辑老人信息' : '添加老人信息',
+)
 
 const formFields = computed(() => [
   { prop: 'name', label: '姓名' },
@@ -141,6 +143,10 @@ function openCreate() {
 
 function openEdit(row) {
   page.openEdit(row)
+}
+
+function openView(row) {
+  page.openView(row)
 }
 
 async function save(payload) {
@@ -256,6 +262,7 @@ onMounted(async () => {
         @page-change="page.onPageChange"
       >
         <template #actions="{ row }">
+          <el-button link type="primary" class="table-link" @click="openView(row)">查看</el-button>
           <el-button link type="primary" class="table-link" @click="openEdit(row)">编辑</el-button>
           <el-button link type="danger" class="table-link delete-link" @click="remove(row)">删除</el-button>
         </template>
@@ -268,6 +275,7 @@ onMounted(async () => {
       :fields="formFields"
       :data="form"
       :rules="formRules"
+      :readonly="dialog.mode === 'view'"
       :loading="dialog.loading"
       width="720px"
       label-width="110px"

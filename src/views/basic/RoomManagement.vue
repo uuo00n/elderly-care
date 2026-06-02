@@ -7,7 +7,7 @@
 
 import { ref, reactive, computed, onMounted } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { Edit, Delete, MoreFilled, ArrowDown, Upload, Plus, Select, Close } from '@element-plus/icons-vue'
+import { Edit, Delete, MoreFilled, ArrowDown, Upload, Plus, Select, Close, View } from '@element-plus/icons-vue'
 import { roomApi } from '@/api/room'
 import ImportDialog from '@/components/common/ImportDialog.vue'
 
@@ -195,6 +195,49 @@ async function submitEditRoom(form) {
   await loadRooms()
 }
 
+// ---------- 房间详情（只读） ----------
+const detailDlg = reactive({ visible: false, data: null })
+
+const roomTypeLabels = {
+  standard: '标准间',
+  single: '单人间',
+  double: '双人间',
+  suite: '套间',
+}
+const orientationLabels = {
+  south: '朝南',
+  north: '朝北',
+  east: '朝东',
+  west: '朝西',
+  southeast: '东南',
+  southwest: '西南',
+  northeast: '东北',
+  northwest: '西北',
+}
+const roomStatusLabels = {
+  0: '可用',
+  1: '已满',
+  2: '维护中',
+  3: '停用',
+}
+
+function dash(v) {
+  return v === undefined || v === null || v === '' ? '-' : v
+}
+function mapLabel(map, v) {
+  if (v === undefined || v === null || v === '') return '-'
+  return map[v] ?? v
+}
+function boolText(v) {
+  if (v === undefined || v === null || v === '') return '-'
+  return v ? '是' : '否'
+}
+
+function openRoomDetail(room) {
+  detailDlg.data = room
+  detailDlg.visible = true
+}
+
 // ---------- 楼幢条目下拉操作 ----------
 function onBuildingMenu(code, key) {
   selectBuilding(code)
@@ -310,6 +353,7 @@ function selectedBuildingLabel(code) {
               <div v-for="r in g.rooms" :key="r.id" class="room-card">
                 <span class="room-no">{{ r.label }}</span>
                 <div class="room-tools">
+                  <el-icon class="room-tool" @click.stop="openRoomDetail(r)"><View /></el-icon>
                   <el-icon class="room-tool" @click.stop="editRoom(r)"><Edit /></el-icon>
                   <el-icon class="room-tool tool-del" @click.stop="removeOneRoom(r)"><Delete /></el-icon>
                 </div>
@@ -390,6 +434,39 @@ function selectedBuildingLabel(code) {
       <template #footer>
         <el-button :icon="Close" @click="editing.visible = false">取消</el-button>
         <el-button type="primary" :icon="Select" @click="submitEditRoom(editing.data)">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog
+      v-model="detailDlg.visible"
+      title="房间详情"
+      width="560px"
+      modal-class="sketch-room-modal"
+      class="sketch-room-dialog"
+      append-to-body
+      destroy-on-close
+    >
+      <el-descriptions v-if="detailDlg.data" :column="2" border>
+        <el-descriptions-item label="楼栋">
+          {{ dash(selectedBuildingLabel(detailDlg.data.buildingCode) || detailDlg.data.buildingCode) }}
+        </el-descriptions-item>
+        <el-descriptions-item label="楼层">
+          {{ detailDlg.data.floor != null ? `${detailDlg.data.floor} 楼` : '-' }}
+        </el-descriptions-item>
+        <el-descriptions-item label="房间号">{{ dash(detailDlg.data.roomNo) }}</el-descriptions-item>
+        <el-descriptions-item label="房间类型">{{ mapLabel(roomTypeLabels, detailDlg.data.roomType) }}</el-descriptions-item>
+        <el-descriptions-item label="面积">
+          {{ detailDlg.data.areaSize != null && detailDlg.data.areaSize !== '' ? `${detailDlg.data.areaSize} ㎡` : '-' }}
+        </el-descriptions-item>
+        <el-descriptions-item label="最大床位">{{ dash(detailDlg.data.maxBedCount) }}</el-descriptions-item>
+        <el-descriptions-item label="朝向">{{ mapLabel(orientationLabels, detailDlg.data.orientation) }}</el-descriptions-item>
+        <el-descriptions-item label="窗户">{{ boolText(detailDlg.data.hasWindow) }}</el-descriptions-item>
+        <el-descriptions-item label="卫浴">{{ boolText(detailDlg.data.hasBathroom) }}</el-descriptions-item>
+        <el-descriptions-item label="状态">{{ mapLabel(roomStatusLabels, detailDlg.data.status) }}</el-descriptions-item>
+        <el-descriptions-item label="描述" :span="2">{{ dash(detailDlg.data.description) }}</el-descriptions-item>
+      </el-descriptions>
+      <template #footer>
+        <el-button :icon="Close" @click="detailDlg.visible = false">关闭</el-button>
       </template>
     </el-dialog>
 
