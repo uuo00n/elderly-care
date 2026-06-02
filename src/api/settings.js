@@ -151,34 +151,14 @@ export function fetchSettingRoles() {
   return Promise.resolve({ records, total: records.length })
 }
 
-// 角色为系统预置（RBAC 由代码定义），无后端表；增删改仅前端本地态、不持久化
-export function createSettingRole() {
-  return Promise.resolve()
-}
-
-export function updateSettingRole() {
-  return Promise.resolve()
-}
-
-export function removeSettingRole() {
-  return Promise.resolve()
-}
-
+// 角色/权限为系统预置（RBAC 由代码定义），无后端表，不支持新增/编辑/删除/持久化；
+// 以下仅提供只读数据供设置页展示。
 export function fetchPermissionTree() {
   return Promise.resolve(buildPermissionTree())
 }
 
-export function updatePermissionTree(payload = {}) {
-  // 权限由代码定义、无法持久化；回显当前选择以保持界面状态
-  return Promise.resolve(payload.items || buildPermissionTree())
-}
-
 export function fetchRolePermissions(roleId) {
   return Promise.resolve({ checkedKeys: getRolePermissions(Number(roleId)) })
-}
-
-export function updateRolePermissions(payload = {}) {
-  return Promise.resolve({ checkedKeys: payload.checkedKeys || [] })
 }
 
 export function fetchLoginAudit(params = {}) {
@@ -211,19 +191,13 @@ export const settingUserApi = {
 
 export const settingRoleApi = {
   list: fetchSettingRoles,
-  create: createSettingRole,
-  update: updateSettingRole,
-  remove: removeSettingRole,
   options: fetchSettingRoleOptions,
   permissions: fetchRolePermissions,
-  updatePermissions: updateRolePermissions,
 }
 
 export const settingPermissionApi = {
   tree: fetchPermissionTree,
-  update: updatePermissionTree,
   role: fetchRolePermissions,
-  updateRole: updateRolePermissions,
 }
 
 export const settingAuditApi = {

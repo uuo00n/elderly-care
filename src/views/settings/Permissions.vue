@@ -1,43 +1,41 @@
 <script setup>
-import { computed, nextTick, onMounted, ref } from 'vue'
-import { ElMessage } from 'element-plus'
-import { Close, Refresh, Select } from '@element-plus/icons-vue'
+import { computed, onMounted, ref, watch } from 'vue'
+import { Refresh } from '@element-plus/icons-vue'
 import { settingPermissionApi, settingRoleApi } from '@/api/settings'
 
 const loading = ref(false)
-const saving = ref(false)
 const permissions = ref([])
 const roles = ref([])
 const activeRoleId = ref('')
-const roleLoading = ref(false)
-const roleSaving = ref(false)
-const roleVisible = ref(false)
-const roleTreeRef = ref(null)
-const defaultProps = { children: 'children', label: 'label' }
+const checkedSet = ref(new Set())
 
-const enabledCount = computed(() => {
-  let count = 0
-  function walk(items) {
-    items.forEach((item) => {
-      if (item.enabled) count += 1
-      if (item.children?.length) walk(item.children)
-    })
-  }
-  walk(permissions.value)
-  return count
-})
+const enabledCount = computed(() => checkedSet.value.size)
 
 const totalCount = computed(() => {
   let count = 0
   function walk(items) {
     items.forEach((item) => {
-      count += 1
-      if (item.children?.length) walk(item.children)
+      if (!item.children?.length) count += 1
+      else walk(item.children)
     })
   }
   walk(permissions.value)
   return count
 })
+
+function isChecked(row) {
+  if (row.children?.length) return row.children.every((child) => isChecked(child))
+  return checkedSet.value.has(String(row.id))
+}
+
+async function loadRolePermissions() {
+  if (!activeRoleId.value) {
+    checkedSet.value = new Set()
+    return
+  }
+  const res = await settingPermissionApi.role(activeRoleId.value)
+  checkedSet.value = new Set((res?.checkedKeys || []).map(String))
+}
 
 async function load() {
   loading.value = true
@@ -48,117 +46,55 @@ async function load() {
     ])
     permissions.value = tree
     roles.value = roleOptions || []
-    if (!activeRoleId.value && roles.value.length) activeRoleId.value = String(roles.value[0].id || roles.value[0].value || '')
+    if (!activeRoleId.value && roles.value.length) {
+      activeRoleId.value = String(roles.value[0].id || roles.value[0].value || '')
+    }
+    await loadRolePermissions()
   } finally {
     loading.value = false
   }
 }
 
-function setEnabled(item, value) {
-  item.enabled = value
-  if (item.children?.length) {
-    item.children.forEach((child) => setEnabled(child, value))
-  }
-}
-
-function syncParentState(items) {
-  items.forEach((item) => {
-    if (item.children?.length) {
-      syncParentState(item.children)
-      item.enabled = item.children.some((child) => child.enabled)
-    }
-  })
-}
-
-function onNodeSwitch(data, value) {
-  setEnabled(data, value)
-  syncParentState(permissions.value)
-}
-
-async function save() {
-  saving.value = true
-  try {
-    permissions.value = await settingPermissionApi.update({ items: permissions.value })
-    ElMessage.success('权限配置已保存')
-  } finally {
-    saving.value = false
-  }
-}
-
-function collectChecked(ids = []) {
-  const checked = ids.map(String)
-  const halfChecked = roleTreeRef.value?.getHalfCheckedKeys?.().map(String) || []
-  return Array.from(new Set([...checked, ...halfChecked]))
-}
-
-async function openRolePermission() {
-  if (!activeRoleId.value) {
-    ElMessage.warning('请选择角色')
-    return
-  }
-  roleVisible.value = true
-  roleLoading.value = true
-  try {
-    const res = await settingPermissionApi.role(activeRoleId.value)
-    const checked = res?.checkedKeys || []
-    await nextTick()
-    roleTreeRef.value?.setCheckedKeys(checked)
-  } finally {
-    roleLoading.value = false
-  }
-}
-
-async function saveRolePermission() {
-  roleSaving.value = true
-  try {
-    const res = await settingPermissionApi.updateRole({
-      roleId: activeRoleId.value,
-      checkedKeys: collectChecked(roleTreeRef.value?.getCheckedKeys(false) || []),
-    })
-    roleTreeRef.value?.setCheckedKeys(res?.checkedKeys || [])
-    ElMessage.success('角色权限已保存')
-    roleVisible.value = false
-  } finally {
-    roleSaving.value = false
-  }
-}
+watch(activeRoleId, loadRolePermissions)
 
 onMounted(load)
 </script>
 
 <template>
   <div class="permissions-page">
+    <el-alert
+      type="info"
+      show-icon
+      :closable="false"
+      title="权限为系统预置（由代码定义，见 RBAC 配置），此处仅供查看，不支持修改。"
+    />
+
     <section class="summary-panel">
       <div>
         <h3>权限管理</h3>
-        <p>按业务模块维护菜单与操作权限，停用父级权限会同步停用其子权限。</p>
+        <p>按业务模块查看菜单与操作权限，权限范围由系统角色（RBAC）预置。</p>
       </div>
       <div class="summary-count">
         <strong>{{ enabledCount }}</strong>
-        <span>/ {{ totalCount }} 已启用</span>
+        <span>/ {{ totalCount }} 已授权</span>
       </div>
     </section>
 
     <section class="summary-panel role-panel">
       <div class="role-head">
-        <span>角色权限联动</span>
+        <span>角色权限查看</span>
         <el-select v-model="activeRoleId" class="role-select" placeholder="选择角色">
           <el-option v-for="item in roles" :key="item.id || item.value" :label="item.name || item.label" :value="String(item.id || item.value)" />
         </el-select>
       </div>
       <div class="head-actions">
         <el-button :icon="Refresh" @click="load">刷新</el-button>
-        <el-button type="primary" :icon="Select" @click="openRolePermission">配置角色权限</el-button>
       </div>
     </section>
 
     <section class="permission-panel" v-loading="loading">
       <div class="panel-head">
-        <span>权限配置</span>
-        <div class="head-actions">
-          <el-button :icon="Refresh" @click="load">刷新</el-button>
-          <el-button type="primary" :icon="Select" :loading="saving" @click="save">保存配置</el-button>
-        </div>
+        <span>权限明细</span>
       </div>
 
       <el-table
@@ -176,44 +112,15 @@ onMounted(load)
             <el-tag v-else size="small" effect="light" type="info">操作</el-tag>
           </template>
         </el-table-column>
-        <el-table-column label="状态" width="120" align="center">
+        <el-table-column label="授权状态" width="160" align="center">
           <template #default="{ row }">
-            <el-tag :type="row.enabled ? 'success' : 'info'" effect="light" size="small">
-              {{ row.enabled ? '已启用' : '已停用' }}
+            <el-tag :type="isChecked(row) ? 'success' : 'info'" effect="light" size="small">
+              {{ isChecked(row) ? '已授权' : '未授权' }}
             </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="220" align="center" fixed="right">
-          <template #default="{ row }">
-            <div class="permission-actions">
-              <span class="switch-label disabled">停用</span>
-              <el-switch
-                v-model="row.enabled"
-                @change="(value) => onNodeSwitch(row, value)"
-              />
-              <span class="switch-label enabled">启用</span>
-            </div>
           </template>
         </el-table-column>
       </el-table>
     </section>
-
-    <el-drawer v-model="roleVisible" :title="'角色权限配置'" size="520px" destroy-on-close>
-      <div v-loading="roleLoading" class="role-permission-drawer">
-        <el-tree
-          ref="roleTreeRef"
-          :data="permissions"
-          node-key="id"
-          show-checkbox
-          default-expand-all
-          :props="defaultProps"
-        />
-      </div>
-      <template #footer>
-        <el-button :icon="Close" @click="roleVisible = false">取消</el-button>
-        <el-button type="primary" :icon="Select" :loading="roleSaving" @click="saveRolePermission">保存</el-button>
-      </template>
-    </el-drawer>
   </div>
 </template>
 
@@ -269,10 +176,6 @@ onMounted(load)
 
 .role-select {
   width: 220px;
-}
-
-.role-permission-drawer {
-  min-height: 240px;
 }
 
 .summary-count {
@@ -351,27 +254,6 @@ onMounted(load)
   :deep(.el-table__body-wrapper),
   :deep(.el-scrollbar) {
     overflow: hidden;
-  }
-}
-
-.permission-actions {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-width: 160px;
-}
-
-.switch-label {
-  font-size: 14px;
-  font-weight: 600;
-
-  &.disabled {
-    color: var(--c-text);
-  }
-
-  &.enabled {
-    color: var(--brand-primary);
   }
 }
 </style>
