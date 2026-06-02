@@ -102,6 +102,25 @@ export function unbindWearableUser(id) {
   return request.post('/bracelet-devices/unbind', { deviceId: id })
 }
 
+// 原仓库 BraceletStatusVO：{ deviceId, wearStatus('worn'|'unworn'|'offline'), batteryLevel(0-100), reportTime }
+// 后端可能返回 'wearing'/'not_wearing'，统一归一到 'worn'/'unworn'（见 OLD models/bracelet.js）
+function normalizeWearStatus(raw) {
+  if (raw === 'wearing') return 'worn'
+  if (raw === 'not_wearing') return 'unworn'
+  return raw
+}
+
+export function fetchWearableStatus(deviceIds = []) {
+  if (!deviceIds.length) return Promise.resolve([])
+  return request.post('/bracelet-devices/status', { deviceIds }).then((list) =>
+    (list || []).map((vo) => ({
+      deviceId: vo.deviceId,
+      wearStatus: normalizeWearStatus(vo.wearStatus),
+      batteryLevel: vo.batteryLevel == null ? undefined : Number(vo.batteryLevel),
+    })),
+  )
+}
+
 export function fetchDeviceList(type, params = {}) {
   const base = endpoint(type)
   const query = pageParams({
@@ -184,6 +203,7 @@ export const wearableApi = {
   remove: removeWearable,
   bindUser: bindWearableUser,
   unbindUser: unbindWearableUser,
+  status: fetchWearableStatus,
 }
 
 export function deviceResourceApi(type) {

@@ -87,6 +87,14 @@ function statusText(value) {
   return labelOf(onlineOptions.value, value, value === 'online' ? '在线' : '离线')
 }
 
+// 佩戴状态：worn 佩戴中 / unworn 未佩戴 / offline 离线（对齐原仓库 BraceletStatusVO）
+function wearStatusMeta(value) {
+  if (value === 'worn') return { type: 'success', label: '佩戴中' }
+  if (value === 'unworn') return { type: 'info', label: '未佩戴' }
+  if (value === 'offline') return { type: 'danger', label: '离线' }
+  return null
+}
+
 function powerClass(power) {
   if (power == null) return 'none'
   if (power <= 10) return 'low'
@@ -106,9 +114,22 @@ async function load() {
     total.value = res.total || 0
     pagination.total = total.value
     users.value = res.users || users.value
+    await loadWearStatus()
   } finally {
     loading.value = false
   }
+}
+
+async function loadWearStatus() {
+  const ids = rows.value.map((row) => row.deviceNo).filter(Boolean)
+  if (!ids.length) return
+  const list = await wearableApi.status(ids).catch(() => [])
+  const map = new Map(list.map((item) => [item.deviceId, item]))
+  rows.value = rows.value.map((row) => {
+    const status = map.get(row.deviceNo)
+    if (!status) return row
+    return { ...row, wearStatus: status.wearStatus, batteryLevel: status.batteryLevel }
+  })
 }
 
 function search() {
@@ -280,12 +301,25 @@ onMounted(async () => {
                 <span class="status-tag" :class="row.onlineStatus">{{ statusText(row.onlineStatus) }}</span>
               </template>
             </el-table-column>
+            <el-table-column label="佩戴状态" width="120">
+              <template #default="{ row }">
+                <el-tag
+                  v-if="wearStatusMeta(row.wearStatus)"
+                  :type="wearStatusMeta(row.wearStatus).type"
+                  effect="light"
+                  size="small"
+                >
+                  {{ wearStatusMeta(row.wearStatus).label }}
+                </el-tag>
+                <span v-else>-</span>
+              </template>
+            </el-table-column>
             <el-table-column label="当前电量" width="140">
               <template #default="{ row }">
-                <span v-if="row.power == null">未获取</span>
+                <span v-if="row.batteryLevel == null">-</span>
                 <span v-else class="power-cell">
-                  <i class="battery" :class="powerClass(row.power)" />
-                  {{ row.power }}%
+                  <i class="battery" :class="powerClass(row.batteryLevel)" />
+                  {{ row.batteryLevel }}%
                 </span>
               </template>
             </el-table-column>
